@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+// SPDX-License-Identifier: MIT
+
 #pragma once
 
 #include <cuda_runtime.h>
@@ -6,7 +9,9 @@
 
 namespace minimax::inference::dequant::sm100 {
 
-#if (__CUDACC_VER_MAJOR__ > 13) || (__CUDACC_VER_MAJOR__ == 13 && __CUDACC_VER_MINOR__ >= 4)
+// NVCC rejects the QMUL4 PTX (mul.e4m3x4.e2m1x4.e4m3x4) for sm_107a; jit.py defines
+// MINIMAX_DEQUANT_FORCE_FP16_FALLBACK for 107a so the FP16 fallback below is compiled instead.
+#if !defined(MINIMAX_DEQUANT_FORCE_FP16_FALLBACK) && ((__CUDACC_VER_MAJOR__ > 13) || (__CUDACC_VER_MAJOR__ == 13 && __CUDACC_VER_MINOR__ >= 4))
 #define MINIMAX_DEQUANT_HAS_QMUL4 1
 #else
 #define MINIMAX_DEQUANT_HAS_QMUL4 0
