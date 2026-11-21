@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: MIT
+
 """Op-local JIT for the SM100 Q8KV4 decode indexer GEMM."""
 
 from __future__ import annotations
@@ -34,6 +37,7 @@ _INCLUDE = _CSRC / "include"
 _TEMPLATES = _CSRC / "templates"
 _QMUL4_DEQUANT = "qmul4"
 _FP16_DEQUANT = "fp16_fallback"
+_SUPPORTED_ARCHES = ("100a", "103a", "107a")
 _QMUL4_PROBE_SOURCE = r"""
 #include <cstdint>
 
@@ -57,11 +61,15 @@ def _cuda_version() -> tuple[int, int]:
 
 @cache
 def _target_arch(device=None) -> str:
-    return _resolve_target_arch(device, component="Q8KV4 decode indexer")
+    return _resolve_target_arch(
+        device, component="Q8KV4 decode indexer", supported_arches=_SUPPORTED_ARCHES
+    )
 
 
 def _torch_arch(arch: str) -> str:
-    return _resolve_torch_arch(arch, component="Q8KV4 decode indexer")
+    return _resolve_torch_arch(
+        arch, component="Q8KV4 decode indexer", supported_arches=_SUPPORTED_ARCHES
+    )
 
 
 @lru_cache(maxsize=1)

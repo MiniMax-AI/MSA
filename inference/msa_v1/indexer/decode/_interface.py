@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: MIT
+
 """Shared BF16/E4M3 paged decode indexer lifecycle."""
 
 from __future__ import annotations
@@ -213,8 +216,9 @@ class _BatchDecodeProxyScoreWrapper:
         if torch.cuda.get_device_capability(page_table.device) not in (
             (10, 0),
             (10, 3),
+            (10, 7),
         ):
-            raise ValueError("Decode indexer requires SM100 or SM103")
+            raise ValueError("Decode indexer requires SM100, SM103 or SM107")
         if _is_capturing(page_table.device):
             raise RuntimeError("plan() must be called outside CUDA Graph capture")
 

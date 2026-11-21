@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: MIT
+
 """Public API validation tests."""
 
 from __future__ import annotations
@@ -13,17 +16,17 @@ from tests.inference.msa_v1.indexer.decode.q8kv8.reference import make_inputs
 pytestmark = pytest.mark.gpu
 
 
-@pytest.mark.parametrize("capability", ((10, 0), (10, 3), (9, 0), (12, 0)))
+@pytest.mark.parametrize("capability", ((10, 0), (10, 3), (10, 7), (9, 0), (12, 0)))
 def test_plan_checks_device_architecture(monkeypatch, capability) -> None:
     device = torch.device("cuda")
     page_table = torch.zeros((1, 1), dtype=torch.int32, device=device)
     seq_lens = torch.full((1,), 128, dtype=torch.int32, device=device)
     wrapper = indexer.BatchDecodeIndexerWithPagedKVCacheWrapper()
     monkeypatch.setattr(torch.cuda, "get_device_capability", lambda _device: capability)
-    if capability in ((10, 0), (10, 3)):
+    if capability in ((10, 0), (10, 3), (10, 7)):
         wrapper.plan(page_table, seq_lens)
     else:
-        with pytest.raises(ValueError, match="SM100 or SM103"):
+        with pytest.raises(ValueError, match="SM100, SM103 or SM107"):
             wrapper.plan(page_table, seq_lens)
 
 

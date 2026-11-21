@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: MIT
+
 """Tests for public CUDA and CUTLASS toolchain discovery."""
 
 from importlib import import_module
@@ -125,3 +128,11 @@ def test_unsupported_tensor_device_is_rejected(monkeypatch) -> None:
 
     with pytest.raises(RuntimeError, match="supports only SM100a and SM103a"):
         _build_utils.target_arch(torch.device("cuda:0"))
+
+
+def test_sm107_is_opt_in_and_builds_its_own_target() -> None:
+    with pytest.raises(RuntimeError, match="supports only SM100a and SM103a"):
+        _build_utils.torch_cuda_arch("107a")
+    sm107 = ("100a", "103a", "107a")
+    assert _build_utils.torch_cuda_arch("107a", supported_arches=sm107) == "10.7a"
+    assert _build_utils.torch_cuda_arch("103a", supported_arches=sm107) == "10.3a"
