@@ -3,6 +3,7 @@
 from datas.training.cases import (
     DEFAULT_SCENARIO,
     MSA_V1_SPEC,
+    MSA_V2_SPEC,
     CpRankCase,
     GlobalCpCase,
     iter_rank_cases,
@@ -15,6 +16,7 @@ from datas.training.cases import (
 __all__ = [
     "DEFAULT_SCENARIO",
     "MSA_V1_SPEC",
+    "MSA_V2_SPEC",
     "CpRankCase",
     "GlobalCpCase",
     "iter_rank_cases",

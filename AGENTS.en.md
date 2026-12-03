@@ -5,8 +5,8 @@ file is its English companion and must be updated with it.
 
 ## Paths and scope
 
-- The public `nv_dev` branch contains only MSA v1 training, inference, and required dependencies;
-  do not import other model implementations or development-repository history.
+- The public `nv_dev` branch publishes MSA v1/v2 training and inference, High-TPS, training primitives,
+  and their required dependencies. Preserve public branch history.
 - Repository paths in this document are relative to the repository root;
   Markdown links are relative to the containing document.
 - External references use public Git links pinned to a verified commit, without
@@ -41,17 +41,19 @@ file is its English companion and must be updated with it.
 
 ## Toolchain and reproducibility
 
-- All Blackwell kernels in the repository, including inference and training,
+- M4 High-TPS decode targets SM103. Modules require eight B300 GPUs on one node or
+  sixteen GB300 GPUs in one NVLink domain.
+- Other Blackwell kernels, including inference and training,
   must support both SM100/B200 and SM103/B300. Select architecture-specific
   instructions for the actual device and retain a compatible implementation
   for the other architecture. Interfaces, compilation targets, caches, tests,
   and public documentation must agree on support. Clearly distinguish
   compilation-only validation from execution on the corresponding GPU.
-- Require `nvidia-cutlass-dsl[cu13]>=4.5.2`. Kernel compatibility changes must be
-  validated with both 4.5.2 and the current latest stable release; prereleases
+- MSA v1 requires `nvidia-cutlass-dsl[cu13]>=4.5.2`; MSA v2 requires 4.8.1 or newer. Kernel compatibility changes must be
+  validated with both the operator minimum and the current latest stable release; prereleases
   are not the default acceptance target. Record the actually loaded version
   and do not claim validation for untested versions. Switch to a supported
-  isolated environment if the loaded version is older than 4.5.2.
+  isolated environment if the loaded version is older than the operator minimum.
 - Install and validate the cu13 backend by default; isolate compiled and AOT
   caches across CUDA backend versions.
 - Do not reuse compile or AOT caches across DSL versions or mutate a shared

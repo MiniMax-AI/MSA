@@ -1,4 +1,14 @@
-"""Deterministic canonical correctness cases for MSA v1 decode operators."""
+"""Deterministic canonical correctness cases for MSA v1 decode operators.
+
+Every MSA v1 decode operator reuses these cases instead of keeping a private
+list. The full suite is 75% production-distribution cases and 25% robustness
+cases; the smoke suite is a stable subset of it, and both use ``DEFAULT_SEED``.
+Robustness cases cover scattered and shared-prefix physical pages, random
+page-table permutations, scattered unordered TopK, local-block-last and the
+local-page mask boundary. Operators whose interface fixes the query length
+reuse the same batch, sequence length, seed and page/TopK distributions with
+their own query length.
+"""
 
 from __future__ import annotations
 

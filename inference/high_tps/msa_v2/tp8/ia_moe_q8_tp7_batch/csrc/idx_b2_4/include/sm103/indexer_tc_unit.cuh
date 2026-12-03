@@ -1,0 +1,594 @@
+#pragma once
+// The tcgen05 projection unit engine of the index kernel (namespace m3idxtc::attn::unit; index
+// PROJ: 128-row weight tiles of [Wq; Wk] over split K ranges, the call's tokens as N): one unit
+// multiplies a 128-row weight tile over a K range of whole 256-wide pages with the tokens of the
+// call. The tokens are the N dimension of the MMA, taken 128 at a time (a pass); the MMA shape is
+// fixed at M128 x N128 x K32 (tcgen05.mma.cta_group::1.kind::mxf8f6f4.block_scale: E4M3 x E4M3 with
+// one UE8M0 scale per row and K32 block), so the instruction stream is the same for every token
+// count: only the bulk-copy sizes of the token operand and the epilogue range follow N, and column
+// n of the result depends on token n alone.
+//
+// Operands (both K-major, 128-byte swizzle, one 16-B chunk index XOR (row & 7)), geometry in
+// indexer_tc_layout.h:
+//   A = a weight page, one ring slot: codes [kblk 2][row 128][128 B] (32,768 B), then the UE8M0
+//       scales [row 128][8 B] (byte k = K32 block k of the page), 33,792 B = kRingSlotBytes;
+//   B = a page of the token image staged in the op scratch with the same geometry ([kblk 2][token
+//       128][128 B] + [token 128][8 B]) from the image's K-block-major columns (codes
+//       [kblk][ncap][128 B], scales [page][ncap][8 B]) by three 1-D bulk copies of ntok rows each;
+//       two stages at op scratch [0, 67,584).
+// Tensor memory (columns of the CTA's 512-column allocation): the per-page accumulators of a pass
+// [0, 256) (page j at 64 j; lane = weight row, column = token), four SFA banks [256, 288) (8
+// columns per ring slot), two SFB banks [288, 304) (8 columns per B stage). A bank holds, for the
+// page's two groups of four K32 blocks, the four-column scale layout of the MMA (column c of a
+// group = the scale words of rows 32 c .. 32 c + 31, the same words in every lane quarter; the
+// MMA's scale-factor ids select the byte = the K32 block inside the group). The MMA's sub-partition
+// q (rows 32 q .. 32 q + 31) reads its SFA from lane quarter q, column q, and the SFB of token
+// group g from lane quarter q, column g, so every quarter holds all four SFB columns and its own
+// SFA column; the full copy in every quarter is the superset that serves both.
+//
+// Roles (consumer warps 0..7, producer warps 8..11 = ptid 0..127):
+//   producer side (indexer_batch_proj.cuh / indexer_batch_body.cuh in this segment): the A pages
+//     through the ring in page order, the B stages from the token image after the gate;
+//   consumer warps 0..3: the scale factors of each page into the banks as the page and its B stage
+//     land, at most the ring depth ahead of the MMAs (a bank is rewritten only after the MMAs of
+//     its previous page retired);
+//   consumer warps 4 and 6: the MMAs of the even and of the odd pages (eight per page, each page
+//     into its own accumulator) and the commits (mma[slot] per page, acc_full at the pass end);
+//     consumer warp 5 lane 0: retires each page once mma[slot] completed (ring empty, B stage
+//     empty); all eight consumer warps: the epilogue of the pass (tcgen05.ld of 8-token column
+//     chunks of every page's accumulator, the page results added in page order, the caller's
+//     callback per (row, chunk)), then acc_free.
+//   A warp that executes the .sync.aligned tcgen05 instructions (scale stores, epilogue loads)
+//     never holds a single-thread loop at the same time: the issue and retire lanes run their loops
+//     to the end before their warps rejoin for the epilogue.
+//
+// Barrier phases are derived from counters, never assumed: the A ring from the ring item index
+// (Consumer / Producer), the B stages from the CTA's B item count (UnitBState / UnitCState::bitem),
+// mma / sfa per ring slot from the count of unit pages the slot has held (UnitCState::ph, one
+// parity bit per slot: the ring also carries pages that are not unit pages), the accumulator
+// barriers from the pass count.
+//
+// Accumulation: one truncated chain of eight K32 steps per page, the page results added with
+// round-to-nearest in page order (the per-page promoted accumulation). Epilogue: consume_pass
+// (register callback).
+#include "indexer_tc_quant.cuh"
+
+#include "indexer_tc_common.cuh"
+#include "indexer_tc_layout.h"
+
+namespace m3idxtc {
+using namespace m3ia;
+namespace attn {
+namespace unit {
+
+// Geometry under the engine's short names (indexer_tc_layout.h), bound to the CTA's ring and op
+// scratch.
+constexpr int kTile = unit_geom::kTileRows;
+constexpr int kNPass = unit_geom::kPassTokens;
+constexpr int kPageK = unit_geom::kPageK;
+constexpr int kMmaK = unit_geom::kSfK;
+constexpr int kKSteps = unit_geom::kKSteps;
+constexpr uint32_t kKblkBytes = unit_geom::kKBlockBytes;
+constexpr uint32_t kPageCodes = unit_geom::kPageCodeBytes;
+constexpr uint32_t kPageSfOff = kPageCodes;
+constexpr uint32_t kPageBytes = unit_geom::kPageBytes;
+static_assert(kTile == 128 && kNPass == 128 && kPageK == 256 && kMmaK == 32 && kKSteps == 8 &&
+                  kKblkBytes == 16384 && kPageBytes == kRingSlotBytes &&
+                  unit_geom::kRingSlotsUnit == uint32_t(kRingSlots) &&
+                  unit_geom::sf_off(0, 0) == kPageSfOff &&
+                  unit_geom::code_off(0, unit_geom::kKBlock) == kKblkBytes,
+              "one unit page is one ring slot: two pre-swizzled K blocks, then the scale rows");
+constexpr uint32_t kBStageBytes = kPageBytes;
+constexpr int kBStages = int(unit_geom::kBStages);
+constexpr uint32_t kBStageOff = unit_geom::kBStageOff;
+constexpr uint32_t kBStageEnd = unit_geom::kBStageEnd;
+static_assert(kBStages == 2 && kBStageEnd == kBStageOff + uint32_t(kBStages) * kBStageBytes &&
+                  kBStageEnd <= kOpScratchBytes && kBStageOff % 1024 == 0 &&
+                  unit_geom::kScratchEnd <= kOpScratchBytes,
+              "two B stages at the start of the op scratch");
+constexpr uint32_t kBRowBytes = unit_geom::kBRowBytes;
+constexpr uint32_t kTmemAcc = unit_geom::kTmemAcc, kTmemSfa = unit_geom::kTmemSfa,
+                   kTmemSfb = unit_geom::kTmemSfb, kTmemSfBank = unit_geom::kTmemSfBank;
+static_assert(kTmemAcc + kNPass <= kTmemSfa &&
+                  kTmemSfa + uint32_t(kRingSlots) * kTmemSfBank == kTmemSfb &&
+                  kTmemSfb + uint32_t(kBStages) * kTmemSfBank == unit_geom::kTmemEnd &&
+                  unit_geom::kTmemEnd <= kTcTmemCols,
+              "tensor memory: accumulator, four SFA banks, two SFB banks");
+constexpr uint32_t kIdescBase = unit_geom::kIdescBase;
+__host__ __device__ constexpr uint32_t idesc_k(int k) { return unit_geom::idesc_k(k); }
+// The same descriptor with another MMA N (a multiple of 16 up to kNPass; the result's columns are
+// independent of N).
+__host__ __device__ constexpr uint32_t idesc_kn(int k, int n) { return unit_geom::idesc_kn(k, n); }
+// K-major 128-byte-swizzle shared memory descriptor: start address, LBO unused (1), SBO = 8 rows x
+// 128 B, version 1, layout 2 (128-B swizzle). The K32 step k of a page starts at + (k >> 2) x
+// kKblkBytes + (k & 3) x 32 B.
+__device__ __forceinline__ uint64_t desc_sw128(uint32_t addr) {
+  return uint64_t((addr & 0x3FFFFu) >> 4) | (uint64_t(1) << 16) | (uint64_t(1024u >> 4) << 32) |
+         (uint64_t(1) << 46) | (uint64_t(2) << 61);
+}
+__device__ __forceinline__ uint32_t kstep_off(int k) {
+  return uint32_t(k >> 2) * kKblkBytes + uint32_t(k & 3) * 32u;
+}
+
+// ---- barriers (18, static shared memory of the kernel) ----
+struct Bars {
+  uint64_t bfull[kBStages];  // count 1 + tx: ptid 32's arrive.expect_tx, completed by the stage's
+                             // three copies
+  uint64_t bempty[kBStages]; // count 1: the retire lane, once the MMAs of the stage's page retired
+  uint64_t
+      sfa[kRingSlots];    // count 4: lane 0 of consumer warps 0..3, the slot's SFA bank is written
+  uint64_t sfb[kBStages]; // count 4: the same warps, the stage's SFB bank is written
+  uint64_t mma[kRingSlots]; // count 1: tcgen05.commit of the page's eight MMAs
+  uint64_t acc_full[2];     // count 2: tcgen05.commit of each MMA warp's pages of the pass
+  uint64_t acc_free[2];     // count 8: lane 0 of every consumer warp after its epilogue loads
+};
+constexpr int kBarCount = int(sizeof(Bars) / 8);
+static_assert(kBarCount == 18,
+              "unit mbarriers: bfull[2] bempty[2] sfa[4] sfb[2] mma[4] acc_full[2] acc_free[2]");
+// One thread; the caller fences the initialization (mbar_fence_init) with its other barriers.
+__device__ __forceinline__ void init_bars(Bars *b) {
+  const uint32_t s = smem_u32(b);
+#pragma unroll
+  for (int i = 0; i < kBStages; ++i) {
+    mbar_init(s + uint32_t(offsetof(Bars, bfull)) + 8u * i, 1u);
+    mbar_init(s + uint32_t(offsetof(Bars, bempty)) + 8u * i, 1u);
+    mbar_init(s + uint32_t(offsetof(Bars, sfb)) + 8u * i, 4u);
+  }
+#pragma unroll
+  for (int i = 0; i < kRingSlots; ++i) {
+    mbar_init(s + uint32_t(offsetof(Bars, sfa)) + 8u * i, 4u);
+    mbar_init(s + uint32_t(offsetof(Bars, mma)) + 8u * i, 1u);
+  }
+#pragma unroll
+  for (int i = 0; i < 2; ++i) {
+    mbar_init(s + uint32_t(offsetof(Bars, acc_full)) + 8u * i, 2u); // the two MMA warps' commits
+    mbar_init(s + uint32_t(offsetof(Bars, acc_free)) + 8u * i, uint32_t(kConsumerWarps));
+  }
+}
+struct BarAddrs {
+  uint32_t s;
+  __device__ __forceinline__ uint32_t bfull(uint32_t i) const {
+    return s + uint32_t(offsetof(Bars, bfull)) + 8u * i;
+  }
+  __device__ __forceinline__ uint32_t bempty(uint32_t i) const {
+    return s + uint32_t(offsetof(Bars, bempty)) + 8u * i;
+  }
+  __device__ __forceinline__ uint32_t sfa(uint32_t i) const {
+    return s + uint32_t(offsetof(Bars, sfa)) + 8u * i;
+  }
+  __device__ __forceinline__ uint32_t sfb(uint32_t i) const {
+    return s + uint32_t(offsetof(Bars, sfb)) + 8u * i;
+  }
+  __device__ __forceinline__ uint32_t mma(uint32_t i) const {
+    return s + uint32_t(offsetof(Bars, mma)) + 8u * i;
+  }
+  __device__ __forceinline__ uint32_t acc_full(uint32_t i) const {
+    return s + uint32_t(offsetof(Bars, acc_full)) + 8u * i;
+  }
+  __device__ __forceinline__ uint32_t acc_free(uint32_t i) const {
+    return s + uint32_t(offsetof(Bars, acc_free)) + 8u * i;
+  }
+};
+__device__ __forceinline__ BarAddrs bar_addrs(const Bars *b) { return BarAddrs{smem_u32(b)}; }
+
+// ---- B stage geometry ----
+// A call of at most kCompactTokens tokens (one pass of at most 64 tokens) may run its units on four
+// compact B stages instead of two: stage s holds the codes [kblk 2][token 64][128 B] at the B stage
+// base + 16 KiB s (K block q at + 8 KiB q, every K block 1 KiB aligned for the 128-B swizzle) and
+// the scale rows [token 64][8 B] at + 64 KiB + 512 s, i.e. the same 67,584 bytes as the two
+// 128-token stages. With four stages
+// every B stage of a short pass is issued at the gate and the refill of stage j + 4 has three pages
+// of MMAs to land under (two stages: one). The compact stages have their own mbarriers (bfull[4]
+// bempty[4] sfb[4], 96 B at kCBarOff of the op scratch, bytes no later phase reuses), initialized
+// for each unit phase that uses them (init_compact_bars: before the producers' gate opens), and
+// their SFB banks at tensor memory columns kTmemSfbC... The MMAs of a compact pass take N = the
+// pass width rounded up to 16 (the result columns are independent of N). The B stage counts
+// (UnitBState / UnitCState::bitem) restart at 0 with the barriers in each compact phase. A function
+// of the call's token count alone (every unit phase of the call agrees on it).
+constexpr int kCompactTokens = 64;
+constexpr uint32_t kCStages = 4;
+constexpr uint32_t kCKblkPitch = uint32_t(kCompactTokens) * 128u; // 8,192
+constexpr uint32_t kCStagePitch = 2u * kCKblkPitch;               // 16,384
+constexpr uint32_t kCSfOff = kCStages * kCStagePitch;             // 65,536
+constexpr uint32_t kCSfPitch = uint32_t(kCompactTokens) * 8u;     // 512
+constexpr uint32_t kTmemSfbC = unit_geom::kTmemSfbC;              // 432
+constexpr uint32_t kCBarOff = unit_geom::kCBarOff; // 87,104 (op scratch, from the B stage base)
+constexpr uint32_t kCBarBytes = 3u * kCStages * 8u;
+static_assert(
+    kBStageOff == 0 && kCSfOff + kCStages * kCSfPitch == kBStageEnd && kCKblkPitch % 1024u == 0 &&
+        kCStagePitch % 1024u == 0 && kCompactTokens <= kNPass,
+    "four compact stages fill the bytes of the two 128-token stages, every K block 1 KiB aligned");
+static_assert(kTmemSfbC + kCStages * kTmemSfBank <= kTcTmemCols,
+              "the compact SFB banks lie inside the allocation");
+static_assert(kCBarOff >= unit_geom::kScratchEnd && kCBarOff % 8u == 0 &&
+                  kCBarOff + kCBarBytes <= unit_geom::kUnitBarEnd,
+              "the compact stage barriers lie above kScratchEnd (bytes no phase reuses)");
+// The MMA N of a pass of ntok tokens (a multiple of 16, at least 16).
+__host__ __device__ constexpr int mma_n(int ntok) { return ntok <= 16 ? 16 : (ntok + 15) & ~15; }
+// The per-page accumulators of a compact pass: page j of the pass (one truncated chain of its
+// eight K32 steps, its first MMA overwriting the accumulator) at tensor memory columns kTmemAcc +
+// kPageAccCols j; a compact pass's MMA N <= kCompactTokens = the columns of one accumulator, and
+// the accumulators of a unit's pages (at most kPassPagesMax) lie below the SFA banks.
+constexpr uint32_t kPageAccCols = uint32_t(kCompactTokens);
+constexpr int kPassPagesMax = 4;
+static_assert(uint32_t(mma_n(kCompactTokens)) <= kPageAccCols &&
+                  kTmemAcc + uint32_t(kPassPagesMax) * kPageAccCols <= kTmemSfa,
+              "the per-page accumulators of a compact pass below the SFA banks");
+template <bool kC> struct BGeo;
+template <> struct BGeo<false> {
+  static constexpr uint32_t kStages = uint32_t(kBStages), kShift = 1u, kKblkPitch = kKblkBytes;
+  __device__ static __forceinline__ uint32_t codes(uint32_t b, uint32_t st) {
+    return b + st * kBStageBytes;
+  }
+  __device__ static __forceinline__ uint32_t sf(uint32_t b, uint32_t st) {
+    return b + st * kBStageBytes + kPageSfOff;
+  }
+  __device__ static __forceinline__ uint32_t sfb_col(uint32_t st) {
+    return kTmemSfb + st * kTmemSfBank;
+  }
+  __device__ static __forceinline__ uint32_t bfull(const BarAddrs &bars, uint32_t, uint32_t st) {
+    return bars.bfull(st);
+  }
+  __device__ static __forceinline__ uint32_t bempty(const BarAddrs &bars, uint32_t, uint32_t st) {
+    return bars.bempty(st);
+  }
+  __device__ static __forceinline__ uint32_t sfb(const BarAddrs &bars, uint32_t, uint32_t st) {
+    return bars.sfb(st);
+  }
+};
+template <> struct BGeo<true> {
+  static constexpr uint32_t kStages = kCStages, kShift = 2u, kKblkPitch = kCKblkPitch;
+  __device__ static __forceinline__ uint32_t codes(uint32_t b, uint32_t st) {
+    return b + st * kCStagePitch;
+  }
+  __device__ static __forceinline__ uint32_t sf(uint32_t b, uint32_t st) {
+    return b + kCSfOff + st * kCSfPitch;
+  }
+  __device__ static __forceinline__ uint32_t sfb_col(uint32_t st) {
+    return kTmemSfbC + st * kTmemSfBank;
+  }
+  __device__ static __forceinline__ uint32_t bfull(const BarAddrs &, uint32_t b, uint32_t st) {
+    return b + kCBarOff + 8u * st;
+  }
+  __device__ static __forceinline__ uint32_t bempty(const BarAddrs &, uint32_t b, uint32_t st) {
+    return b + kCBarOff + 8u * (kCStages + st);
+  }
+  __device__ static __forceinline__ uint32_t sfb(const BarAddrs &, uint32_t b, uint32_t st) {
+    return b + kCBarOff + 8u * (2u * kCStages + st);
+  }
+};
+// K32 step k of a B stage's K blocks.
+template <bool kC> __device__ __forceinline__ uint32_t kstep_off_b(int k) {
+  return uint32_t(k >> 2) * BGeo<kC>::kKblkPitch + uint32_t(k & 3) * 32u;
+}
+// One thread (bstage_s = the B stage base): the compact stage barriers of a unit phase, with the
+// counts of their default counterparts (bfull 1 + tx, bempty 1, sfb 4); the caller fences the
+// initialization (mbar_fence_init) and orders it ahead of the producers' gate and the consumers'
+// first waits.
+__device__ __forceinline__ void init_compact_bars(uint32_t bstage_s) {
+#pragma unroll
+  for (uint32_t i = 0; i < kCStages; ++i) {
+    mbar_init(BGeo<true>::bfull(BarAddrs{0u}, bstage_s, i), 1u);
+    mbar_init(BGeo<true>::bempty(BarAddrs{0u}, bstage_s, i), 1u);
+    mbar_init(BGeo<true>::sfb(BarAddrs{0u}, bstage_s, i), 4u);
+  }
+}
+
+// ---- the token image of a pass ----
+
+// ---- producer side ----
+// One lane of the (converged) warp: elect.sync.
+__device__ __forceinline__ bool elect_one() {
+  uint32_t pred;
+  asm volatile("{\n\t.reg .pred P;\n\telect.sync _|P, 0xffffffff;\n\tselp.u32 %0, 1, 0, P;\n\t}"
+               : "=r"(pred));
+  return pred != 0u;
+}
+
+// ---- consumer side ----
+struct UnitCState {
+  uint32_t bitem; // B stages consumed so far by this CTA
+  uint32_t pass; // passes on the accumulator barriers (pass_mainloop) completed so far by this CTA:
+                 // the parity of acc_full / acc_free
+  uint32_t ph; // bit s: parity of the next mma / sfa phase of ring slot s (unit pages the slot has
+               // held, mod 2)
+};
+__device__ __forceinline__ void mma_mx(uint32_t d, uint64_t a, uint64_t b, uint32_t idesc,
+                                       uint32_t sfa, uint32_t sfb, uint32_t accumulate) {
+  asm volatile(
+      "{\n\t.reg .pred p;\n\tsetp.ne.b32 p, %6, 0;\n\t"
+      "tcgen05.mma.cta_group::1.kind::mxf8f6f4.block_scale [%0], %1, %2, %3, [%4], [%5], p;\n\t}" ::
+          "r"(d),
+      "l"(a), "l"(b), "r"(idesc), "r"(sfa), "r"(sfb), "r"(accumulate)
+      : "memory");
+}
+// The eight MMAs of one page into its accumulator acc (tensor memory address): ring slot page_s, B
+// stage stage_s, banks sfa / sfb; the page's first MMA overwrites the accumulator (one truncated
+// chain of eight K32 steps per page).
+template <bool kC = false>
+__device__ __forceinline__ void issue_page(uint32_t acc, uint32_t page_s, uint32_t stage_s,
+                                           uint32_t sfa, uint32_t sfb, int nmma = kNPass) {
+  // the descriptors once per page, each K step's by a constant offset: page_s / stage_s and the
+  // step offsets are 16-B multiples and the operand addresses stay below 2^18 (shared memory), so
+  // desc_sw128(base + off) == desc_sw128(base) + (off >> 4) (no carry out of the 14-bit address
+  // field); idesc_kn(k, n) == idesc_kn(0, n) | the step's bits (kIdescBase has none of them)
+  static_assert((kIdescBase & ((3u << 4) | (3u << 29))) == 0u &&
+                    idesc_kn(1, 16) == (idesc_kn(0, 16) | (1u << 4) | (1u << 29)),
+                "the instruction descriptor's K-step bits are free in the base");
+  const uint64_t da = desc_sw128(page_s), db = desc_sw128(stage_s);
+  const uint32_t id0 = idesc_kn(0, nmma);
+#pragma unroll
+  for (int k = 0; k < kKSteps; ++k)
+    mma_mx(acc, da + uint64_t(kstep_off(k) >> 4), db + uint64_t(kstep_off_b<kC>(k) >> 4),
+           id0 | (uint32_t(k & 3) << 4) | (uint32_t(k & 3) << 29), sfa + 4u * uint32_t(k >> 2),
+           sfb + 4u * uint32_t(k >> 2), uint32_t(k > 0));
+}
+// Barrier wait of the scale-feed and retire roles: a tight spin (kPoll) or the back-off poll (the
+// slot cycle latency, copy -> scales -> MMAs -> retire -> refill, bounds the page rate, so the
+// lanes on that chain do not sleep).
+template <int kPoll> __device__ __forceinline__ void role_wait(uint32_t bar, uint32_t parity) {
+  if constexpr (kPoll != 0)
+    mbar_wait(bar, parity);
+  else
+    tc_bar_wait(bar, parity);
+}
+// All 256 consumer threads: the main loop of one compact pass of a unit of npages <= kPassPagesMax
+// pages (scale feed, MMAs into the per-page accumulators, retire), then the wait for the pass's
+// accumulators; the state is advanced to the pass end (the caller runs the epilogue and arrives
+// acc_free). Returns the accumulator barrier index of the pass. kPoll: 0 = back-off polls on the
+// scale-feed and retire waits, 1 = the retire lane spins (default; the three modes give the same
+// page rate), 2 = the scale warps spin as well.
+// kOnePass: one pass from a fresh ring and fresh stages (npages <= both): the scale feed's
+// per-slot branch always applies and the fused loop is not compiled.
+template <int kPoll = 1, bool kC = false, bool kOnePass = false>
+__device__ __forceinline__ uint32_t pass_mainloop(Consumer &cons, UnitCState &cs,
+                                                  const BarAddrs &bars, uint32_t bstage_s,
+                                                  uint32_t tmem, int npages, int lane, int warp,
+                                                  int nmma = kNPass) {
+  static_assert(kC, "the per-page accumulators hold compact passes (MMA N <= kPageAccCols)");
+  using G = BGeo<kC>;
+  const uint32_t item0 = cons.item, bitem0 = cs.bitem;
+  uint32_t ph = cs.ph;
+  const uint32_t pass = cs.pass, accb = pass & 1u, acc_par = (pass >> 1) & 1u;
+  if (warp < 4) {
+    // scale factors: lane quarter = warp
+    const uint32_t quarter = uint32_t(warp * 32) << 16;
+    if (kOnePass || (npages <= int(kRingSlots) && uint32_t(npages) <= G::kStages &&
+                     (item0 & (kRingSlots - 1u)) == 0u && (bitem0 & (G::kStages - 1u)) == 0u)) {
+      // Every page of the pass has its own ring slot and B stage (the PROJ units of the segment's
+      // calls: one pass of four pages from a fresh ring and fresh compact stages): the A scales of
+      // each page are fed as soon as its weight page landed (and the slot's previous page retired
+      // its bank: none in this pass, so no wait depends on a B stage), i.e. ahead of the NORM gate;
+      // then the B scales of each page once its stage landed. Same banks, values, barriers (sfa /
+      // sfb, four arrivals each) and slot parities as the fused loop below; only the B half stays
+      // on the gate -> MMA path.
+#pragma unroll 1
+      for (int j = 0; j < npages; ++j) {
+        const uint32_t item = item0 + uint32_t(j), slot = item & (kRingSlots - 1);
+        const uint32_t par = (ph >> slot) & 1u;
+        role_wait<(kPoll >= 2)>(cons.ring.full_s + slot * 8u, (item >> 2) & 1u); // the page landed
+        role_wait<(kPoll >= 2)>(bars.mma(slot),
+                                par ^ 1u); // the slot's previous page retired its bank
+        tc_fence_after();
+        const uint32_t sa = cons.ring.ring_s + slot * kRingSlotBytes + kPageSfOff;
+        uint32_t va[8];
+#pragma unroll
+        for (int c = 0; c < 4; ++c) {
+          const uint2 xa = lds_64(sa + uint32_t(32 * c + lane) * 8u);
+          va[c] = xa.x;
+          va[4 + c] = xa.y;
+        }
+        tmem_st_x8(tmem + quarter + kTmemSfa + slot * kTmemSfBank, va);
+        tc_st_wait();
+        tc_fence_before();
+        __syncwarp();
+        if (lane == 0)
+          mbar_arrive(bars.sfa(slot));
+      }
+#pragma unroll 1
+      for (int j = 0; j < npages; ++j) {
+        const uint32_t item = item0 + uint32_t(j), slot = item & (kRingSlots - 1);
+        const uint32_t bitem = bitem0 + uint32_t(j), stage = bitem & (G::kStages - 1u),
+                       use = bitem >> G::kShift;
+        role_wait<(kPoll >= 2)>(G::bfull(bars, bstage_s, stage), use & 1u); // the B stage landed
+        role_wait<(kPoll >= 2)>(G::bempty(bars, bstage_s, stage),
+                                (use & 1u) ^ 1u); // the stage's previous page retired its bank
+        tc_fence_after();
+        const uint32_t sb = G::sf(bstage_s, stage);
+        uint32_t vb[8];
+#pragma unroll
+        for (int c = 0; c < 4; ++c) {
+          // a compact stage holds the scales of 64 tokens: the columns of tokens 64.. are not read
+          // (MMA N <= 64)
+          const uint2 xb =
+              (kC && c >= 2) ? make_uint2(0u, 0u) : lds_64(sb + uint32_t(32 * c + lane) * 8u);
+          vb[c] = xb.x;
+          vb[4 + c] = xb.y;
+        }
+        tmem_st_x8(tmem + quarter + G::sfb_col(stage), vb);
+        tc_st_wait();
+        tc_fence_before();
+        __syncwarp();
+        if (lane == 0)
+          mbar_arrive(G::sfb(bars, bstage_s, stage));
+        ph ^= 1u << slot;
+      }
+    } else {
+#pragma unroll 1
+      for (int j = 0; j < npages; ++j) {
+        const uint32_t item = item0 + uint32_t(j), slot = item & (kRingSlots - 1);
+        const uint32_t bitem = bitem0 + uint32_t(j), stage = bitem & (G::kStages - 1u),
+                       use = bitem >> G::kShift;
+        const uint32_t par = (ph >> slot) & 1u;
+        role_wait<(kPoll >= 2)>(cons.ring.full_s + slot * 8u, (item >> 2) & 1u); // the page landed
+        role_wait<(kPoll >= 2)>(bars.mma(slot),
+                                par ^ 1u); // the slot's previous page retired its bank
+        role_wait<(kPoll >= 2)>(G::bfull(bars, bstage_s, stage), use & 1u); // the B stage landed
+        role_wait<(kPoll >= 2)>(G::bempty(bars, bstage_s, stage),
+                                (use & 1u) ^ 1u); // the stage's previous page retired its bank
+        tc_fence_after();
+        const uint32_t sa = cons.ring.ring_s + slot * kRingSlotBytes + kPageSfOff;
+        const uint32_t sb = G::sf(bstage_s, stage);
+        uint32_t va[8], vb[8];
+#pragma unroll
+        for (int c = 0; c < 4; ++c) {
+          const uint2 xa = lds_64(sa + uint32_t(32 * c + lane) * 8u);
+          // a compact stage holds the scales of 64 tokens: the columns of tokens 64.. are not read
+          // (MMA N <= 64)
+          const uint2 xb =
+              (kC && c >= 2) ? make_uint2(0u, 0u) : lds_64(sb + uint32_t(32 * c + lane) * 8u);
+          va[c] = xa.x;
+          va[4 + c] = xa.y;
+          vb[c] = xb.x;
+          vb[4 + c] = xb.y;
+        }
+        tmem_st_x8(tmem + quarter + kTmemSfa + slot * kTmemSfBank, va);
+        tmem_st_x8(tmem + quarter + G::sfb_col(stage), vb);
+        tc_st_wait();
+        tc_fence_before();
+        __syncwarp();
+        if (lane == 0) {
+          mbar_arrive(bars.sfa(slot));
+          mbar_arrive(G::sfb(bars, bstage_s, stage));
+        }
+        ph ^= 1u << slot;
+      }
+    }
+  } else if (warp == 4 || warp == 6) {
+    // the MMAs, on two warps: warp 4 the even pages of the pass, warp 6 the odd ones, so that two
+    // MMA streams are issued at once; page j into its own accumulator (kTmemAcc + kPageAccCols j:
+    // one truncated chain of eight K32 steps per page), which the epilogue adds in page order.
+    // Each warp walks its pages (every lane passes the same waits) so that the operands stay
+    // warp-uniform, and one elected lane issues the page's MMAs and commits the page's mma
+    // barrier; each warp commits acc_full once (count 2).
+    const int par = warp == 4 ? 0 : 1;
+    const uint32_t tm = __shfl_sync(0xffffffffu, tmem, 0);
+    mbar_wait(bars.acc_free(accb), acc_par ^ 1u); // the accumulator's previous pass was read out
+    tc_fence_after();
+#pragma unroll 1
+    for (int j = par; j < npages; j += 2) {
+      const uint32_t item = item0 + uint32_t(j), slot = item & (kRingSlots - 1);
+      const uint32_t bitem = bitem0 + uint32_t(j), stage = bitem & (G::kStages - 1u),
+                     use = bitem >> G::kShift;
+      mbar_wait(cons.ring.full_s + slot * 8u, (item >> 2) & 1u);
+      mbar_wait(bars.sfa(slot), (ph >> slot) & 1u);
+      mbar_wait(G::bfull(bars, bstage_s, stage), use & 1u);
+      mbar_wait(G::sfb(bars, bstage_s, stage), use & 1u);
+      tc_fence_after();
+      if (elect_one()) {
+        issue_page<kC>(tm + kTmemAcc + kPageAccCols * uint32_t(j),
+                       cons.ring.ring_s + slot * kRingSlotBytes, G::codes(bstage_s, stage),
+                       tm + kTmemSfa + slot * kTmemSfBank, tm + G::sfb_col(stage), nmma);
+        tc_commit(bars.mma(slot));
+      }
+      __syncwarp();
+      ph ^= 1u << slot; // this warp's slots only (it reads only their bits)
+    }
+    if (elect_one())
+      tc_commit(bars.acc_full(accb));
+    __syncwarp();
+  } else if (warp == 5) {
+    if (lane == 0) {
+      // retire: the ring slot and the B stage of each page once its MMAs completed
+#pragma unroll 1
+      for (int j = 0; j < npages; ++j) {
+        const uint32_t item = item0 + uint32_t(j), slot = item & (kRingSlots - 1);
+        const uint32_t stage = (bitem0 + uint32_t(j)) & (G::kStages - 1u);
+        role_wait<(kPoll >= 1)>(bars.mma(slot), (ph >> slot) & 1u);
+        mbar_arrive_count(cons.ring.empty_s + slot * 8u, uint32_t(kConsumerThreads));
+        mbar_arrive(G::bempty(bars, bstage_s, stage));
+        ph ^= 1u << slot;
+      }
+    }
+    __syncwarp();
+  }
+  // every warp: the same final slot parities (the three loops flip the same bits)
+  if (warp >= 4) {
+    ph = cs.ph;
+#pragma unroll 1
+    for (int j = 0; j < npages; ++j)
+      ph ^= 1u << ((item0 + uint32_t(j)) & (kRingSlots - 1));
+  }
+  tc_bar_wait(bars.acc_full(accb), acc_par);
+  tc_fence_after();
+  cons.item = item0 + uint32_t(npages);
+  cs.bitem = bitem0 + uint32_t(npages);
+  cs.pass = pass + 1u;
+  cs.ph = ph;
+  return accb;
+}
+// The end of a pass's epilogue on every consumer warp: the accumulator may be overwritten by the
+// next pass.
+__device__ __forceinline__ void pass_acc_release(const BarAddrs &bars, uint32_t accb, int lane) {
+  tc_fence_before();
+  __syncwarp();
+  if (lane == 0)
+    mbar_arrive(bars.acc_free(accb));
+}
+// All 256 consumer threads, one compact pass (kC: the compact B stages, MMA N = mma_n(ntok)) of a
+// unit of npages <= kPassPagesMax pages over ntok <= kCompactTokens tokens with the register
+// epilogue: the pass's result = the page results added with round-to-nearest in page order,
+// ((p0 + p1) + p2) + ..., each p_j the truncated chain of page j's eight K32 steps (its own
+// accumulator), i.e. the per-page promoted accumulation; epi(row, tok0, n, v) is called per (weight
+// row, 8-token chunk) with the chunk's n <= 8 result columns v[0 .. n) (tokens tok0 .. tok0 + n - 1
+// of the pass), on every consumer warp (warp w: rows 32 (w & 3) + lane, the chunks 8 (w >> 2) + 16
+// i). cons.item and the state advance by the pass.
+template <int kPoll = 1, bool kC = false, bool kOnePass = false, class Epi>
+__device__ __forceinline__ void consume_pass(Consumer &cons, UnitCState &cs, const BarAddrs &bars,
+                                             uint32_t bstage_s, uint32_t tmem, int npages, int ntok,
+                                             Epi &&epi, int lane, int warp) {
+  static_assert(kC, "the per-page accumulators hold compact passes (MMA N <= kPageAccCols)");
+  const uint32_t accb = pass_mainloop<kPoll, kC, kOnePass>(cons, cs, bars, bstage_s, tmem, npages,
+                                                           lane, warp, mma_n(ntok));
+  const uint32_t acc_s = tmem + (uint32_t(warp & 3) * 32u << 16) + kTmemAcc;
+  const int row = 32 * (warp & 3) + lane;
+  // the columns in 8-column chunks of a rolled loop (one short body instead of 32 inlined stores: a
+  // call fetches the epilogue's code from memory, on the PROJ -> QKFIN path), the chunks of a lane
+  // quarter's rows split over the quarter's two warps (warps w and w + 4 read the same TMEM lanes):
+  // warp w the chunks 8 (w >> 2) + 16 i, so that each warp loads and stores half of the chunks
+#pragma unroll 1
+  for (int tok0 = 8 * (warp >> 2); tok0 < ntok; tok0 += 16) { // warp-uniform
+    float v[kPassPagesMax][8];
+#pragma unroll
+    for (int j = 0; j < kPassPagesMax; ++j) {
+      if (j < npages) // warp-uniform
+        tmem_ld_x8(acc_s + kPageAccCols * uint32_t(j) + uint32_t(tok0), v[j]);
+    }
+    tc_ld_wait();
+    // the page results in page order, FP32 with round-to-nearest
+#pragma unroll
+    for (int j = 1; j < kPassPagesMax; ++j) {
+      if (j < npages) {
+#pragma unroll
+        for (int i = 0; i < 8; ++i)
+          v[0][i] = __fadd_rn(v[0][i], v[j][i]);
+      }
+    }
+    epi(row, tok0, min(8, ntok - tok0), v[0]);
+  }
+  pass_acc_release(bars, accb, lane);
+}
+// ---- callbacks ----
+// The pass's FP32 result as out[token * pitch + row] (a token's rows contiguous; pitch = kTile for
+// a dense tile image).
+struct EpiStoreF32 {
+  float *out;
+  int pitch = kTile;
+  __device__ __forceinline__ void operator()(int row, int tok0, int n, const float (&v)[32]) const {
+#pragma unroll
+    for (int i = 0; i < 32; ++i)
+      if (i < n)
+        out[size_t(tok0 + i) * size_t(pitch) + size_t(row)] = v[i];
+  }
+  // an 8-column chunk (consume_pass's compact epilogue)
+  __device__ __forceinline__ void operator()(int row, int tok0, int n, const float (&v)[8]) const {
+#pragma unroll
+    for (int i = 0; i < 8; ++i)
+      if (i < n)
+        out[size_t(tok0 + i) * size_t(pitch) + size_t(row)] = v[i];
+  }
+};
+
+} // namespace unit
+} // namespace attn
+} // namespace m3idxtc

@@ -14,7 +14,17 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-MAPPING = json.loads((ROOT / "release/module-renames.json").read_text())["files"]
+MANIFEST = json.loads((ROOT / "release/module-renames.json").read_text())
+MAPPING = MANIFEST["files"]
+
+
+def operator_package(path):
+    """The operator package directory of a source path (its parent outside msa_v*)."""
+    parts = Path(path).parts
+    for i, part in enumerate(parts):
+        if re.fullmatch(r"msa_v\d+", part) and i + 2 < len(parts):
+            return Path(*parts[: i + 2])
+    return Path(path).parent
 
 
 def module_name(path):
@@ -22,11 +32,16 @@ def module_name(path):
 
 
 def test_rename_manifest_and_compatibility_boundaries():
-    """Aliases must be explicit, one-way, and stay within their original package."""
+    """Aliases must be explicit, one-way, and stay within their original operator package.
+
+    A module may move anywhere inside the operator package that held it (the
+    directory right below ``msa_v1``/``msa_v2``, e.g. ``inference/msa_v2/indexer``),
+    as the ``packages`` entries move into ``tp8/``; it may not leave it.
+    """
     assert not set(MAPPING).intersection(MAPPING.values())
     for old, new in MAPPING.items():
         assert (ROOT / new).is_file()
-        assert Path(old).parent == Path(new).parent
+        assert Path(new).parent.is_relative_to(operator_package(old))
         assert re.fullmatch(r"[a-z][a-z0-9_]*\.py", Path(new).name)
         assert not Path(new).stem.endswith("_cutedsl")
         assert not Path(new).name.startswith(("m3_indexer", "msa_indexer"))
@@ -49,7 +64,7 @@ def test_rename_manifest_and_compatibility_boundaries():
         old_path, old_name = old.split(":")
         new_path, new_name = new.split(":")
         assert old_name == new_name
-        assert Path(old_path).parent == Path(new_path).parent
+        assert Path(new_path).parent.is_relative_to(operator_package(old_path))
         tree = ast.parse((ROOT / new_path).read_text())
         assert any(
             isinstance(node, ast.ClassDef) and node.name == new_name
@@ -105,7 +120,7 @@ def test_internal_imports_use_canonical_names():
         pair
         for pair in MAPPING.items()
         if Path(pair[0]).name
-        in {"bench_cpp_baseline.py", "benchmark.py", "bench_kl_v1_topk_pathologies.py"}
+        in {"benchmark.py", "bench_kl_v1_topk_pathologies.py"}
     ],
 )
 def test_legacy_cli_help_and_errors(old, new):

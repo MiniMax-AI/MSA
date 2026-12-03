@@ -53,7 +53,7 @@ topk_indices = wrapper.run(q, paged_k_cache)
 - 历史 page 的物理映射允许乱序和不连续。
 - `plan()` 和 `replan()` 必须在 CUDA Graph capture 外调用；首次 capture 前必须完成
   warmup。
-- SM100/SM103 要求 `nvidia-cutlass-dsl[cu13]>=4.5.2`。SM107 要求兼容的 CUDA
+- SM100/SM103 要求 `nvidia-cutlass-dsl[cu13]>=4.5.2`（推荐 4.8.1）。SM107 要求兼容的 CUDA
   工具链，以及提供 `cutlass.cute.nvgpu.tcgen05.SM107MmaFP8Op` 的 CuTe DSL 版本。
   PyTorch C++ extension builder 也必须识别 `10.7a` CUDA 架构；缺少该支持的版本
   会报 `Unknown CUDA arch (10.7a)`。

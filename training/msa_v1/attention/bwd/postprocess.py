@@ -613,11 +613,9 @@ class SparseAttentionBackwardDkvPostprocessSm100:
             lanes_per_row = Int32(self.head_dim // 4)
             row_lane = tidx // lanes_per_row
             col = (tidx - row_lane * lanes_per_row) * Int32(4)
-            # Byte-offset arithmetic must be Int64: at customer scale
-            # (batch=4 * seqlen_k=512K, head_kv=4, head_dim=128) the address
-            # offsets reach ~2^30 elements, and multiplying by the element
-            # byte stride (2 for bf16, 4 for fp32) overflows Int32. Mirrors
-            # the fix already applied to dQ postprocess in e51cf55.
+            # With batch=4, seqlen_k=512K, head_kv=4 and head_dim=128, offsets
+            # reach ~2^30 elements. Use Int64 so scaling by the element size
+            # (2 bytes for bf16, 4 for fp32) cannot overflow Int32 arithmetic.
             head_stride_accum = Int64(cute.size(mdKVaccum.shape[1]))
             total_heads = Int64(cute.size(mdKV.shape[1]))
             total_k = Int32(cute.size(mdKV.shape[0]))

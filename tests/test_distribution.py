@@ -74,9 +74,10 @@ def test_wheel_contains_all_production_sources():
         pytest.skip("Set MSA_TEST_WHEEL to validate an actual built wheel")
     with zipfile.ZipFile(wheel) as archive:
         names = set(archive.namelist())
-        assert not any({"msa_v2", "high_tps"}.intersection(Path(n).parts) for n in names)
         for source_root, prefix in (
             (ROOT / "training/msa_v1", "msa_v1"),
+            (ROOT / "training/msa_v2", "msa_v2"),
+            (ROOT / "training/ops", "ops"),
             (ROOT / "inference", "inference"),
         ):
             for source in source_root.rglob("*"):

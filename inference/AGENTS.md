@@ -5,6 +5,24 @@
 本文件适用于 `inference/` 目录下的公开 Python wrapper、runtime integration 和 GPU kernel
 接口。底层 kernel 实现仍需遵循仓库根目录 `AGENTS.md` 的算法、精度、编码和验证规范。
 
+## 适用范围
+
+- FlashInfer 接口对齐、`plan()` / `run()` 生命周期、参数和 metadata、输出和 workspace
+  以及接口重构约束适用于 `inference/` 下的所有包。
+- 标题含 “MSA v1” 的验收与 case 章节，以及 Q8KV4 Paged Prefill、Q8KV4 Paged Decode
+  Attention、多 Head Decode Indexer 和内部 Indexer TopK Select 契约，只适用于
+  `inference/msa_v1`。
+- `inference/msa_v2`：attention 与 indexer 的公开契约和数值约定以
+  `inference/msa_v2/attention/README.zh-CN.md`、`inference/msa_v2/indexer/README.zh-CN.md`
+  为准；正确性验收见 `tests/inference/msa_v2/attention/` 与
+  `tests/inference/msa_v2/indexer/` 的 README。
+- `inference/high_tps`：面向特定模型与并行拓扑的模型级 decode 路径（见
+  `inference/high_tps/README.zh-CN.md`）。各模块 README 定义其契约，
+  `inference/high_tps/msa_v2/E2E_DEFINITIONS.zh-CN.md` 定义 msa_v2 一步解码的数学；验收见
+  `tests/inference/high_tps/msa_v1/` 与 `tests/inference/high_tps/msa_v2/` 的 README。
+  `inference/high_tps/msa_v2/tp8` 多请求解码栈的既有例外见
+  `inference/high_tps/msa_v2/tp8/ia_moe_q8_tp7_batch/csrc/README.zh-CN.md` 的“开发约定”。
+
 ## FlashInfer 接口对齐原则
 
 - Inference attention、indexer 和 KV-cache 相关的公开接口，应尽可能遵循 FlashInfer 的接口

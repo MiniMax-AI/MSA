@@ -26,9 +26,13 @@ def main():
     if not args.resources_only:
         modules += [
             "msa_v1",
+            "msa_v2",
+            "ops",
             "inference.msa_v1.indexer.prefill.q8kv8",
             "inference.msa_v1.attention.prefill.q8kv4",
             "inference.msa_v1.attention.decode.q8kv4",
+            "inference.msa_v2",
+            "inference.high_tps",
             "inference.dequant",
         ]
     for name in modules:

@@ -29,6 +29,5 @@ Dense 接口处理任意 `[..., 64]` packed E2M1 输入。Sparse wrapper 使用
 
 ## 运行约束
 
-仅支持 SM100/SM103。CUDA 13.4 及以上使用公开 QMUL4 指令；较早工具链使用
-精确的 FP16 dequant fallback。`plan()` 必须在 CUDA Graph capture 外执行；capture
+仅支持 SM100/SM103。该算子使用公开 QMUL4 指令，要求 CUDA Toolkit 13.4 或更高版本。`plan()` 必须在 CUDA Graph capture 外执行；capture
 期间 `run()` 必须使用预分配输出。

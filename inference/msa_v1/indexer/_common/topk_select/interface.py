@@ -1,4 +1,24 @@
-"""Internal PyTorch interface for SM100-family forced-tail TopK."""
+"""Internal PyTorch interface for SM100-family forced-tail TopK.
+
+``_topk_select`` is the private per-row stage shared by the BF16, Q8KV4 and
+Q8KV8 decode indexers and every local index-head count; it is not a public
+entry point. ``scores`` is ``[rows, max_cols]`` FP32 (last dim contiguous),
+``lengths`` ``[rows]`` int32 counts each row's valid columns including the
+forced tail, and ``out`` is ``[rows, 16]`` int32. A row of at most 16 valid
+columns returns ``0 .. lengths[row] - 1`` followed by ``-1``; a longer row
+returns 15 historical columns sorted from ``[0, lengths[row] - 1)`` and the
+forced tail ``lengths[row] - 1`` in its last valid slot. The stage takes no
+page table, page size, query/MTP layout, KV dtype or head count, does no
+logical-to-physical transform and returns no values.
+
+Ordering uses a 16-bit in-row quantized key, so correctness allows at most
+1.5 quantization steps of score error; the forced tail, valid count, index
+range, uniqueness and ``-1`` suffix must be exact. ``lengths`` is a per-row
+candidate count produced on the device (for example
+``(seq_lens[b] - Q + q_idx) // 128 + 1`` per query), distinct from the
+request-level ``seq_lens``; producers build it at plan time and reuse it
+across layers.
+"""
 
 from __future__ import annotations
 

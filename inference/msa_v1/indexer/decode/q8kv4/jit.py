@@ -52,10 +52,7 @@ __global__ void qmul4_probe(uint32_t* output) {
 
 @lru_cache(maxsize=1)
 def _cuda_version() -> tuple[int, int]:
-    return require_cuda_version(
-        (12, 9),
-        component="Q8KV4 decode indexer",
-    )
+    return require_cuda_version(component="Q8KV4 decode indexer")
 
 
 @cache

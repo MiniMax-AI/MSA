@@ -84,7 +84,7 @@ All inputs must reside on the same CUDA device. Q and metadata must be contiguou
 - For query `q_idx`, the local page is `(seq_lens[b] - Q + q_idx) // 128`.
 - Historical pages may map to scattered and unordered physical pages.
 - Call `plan()` outside CUDA Graph capture.
-- B200/SM100 and B300/SM103 are supported, and `nvidia-cutlass-dsl[cu13]>=4.5.2` is required.
+- B200/SM100 and B300/SM103 are supported, and `nvidia-cutlass-dsl[cu13]>=4.5.2` (4.8.1 recommended) is required.
 
 `num_index_heads` accepts only 1/2/4; the default is 1. Heads independently select historical pages and share the single-head K cache. H=1 also requires four-dimensional Q and returns a three-dimensional output. Preallocated `out` must be contiguous int32 on the same device with shape `[H,B*Q,16]`.
 

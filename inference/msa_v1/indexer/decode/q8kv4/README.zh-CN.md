@@ -83,8 +83,7 @@ plan 与 wrapper 必须在相关 Graph 的生命周期内保持存活。Graph �
 - 对 query `q_idx`，local page 为 `(seq_lens[b] - Q + q_idx) // 128`。
 - 历史 page 的物理映射允许乱序和不连续。
 - `plan()` 必须在 CUDA Graph capture 外调用。
-- 支持 QMUL4 的工具链会自动使用该路径，否则自动使用 CUDA Toolkit 12.9 支持的
-  精确 FP16 fallback；调用方不需要选择后端。
+- 要求 CUDA Toolkit 13.4 或更高版本。算子自动检测 QMUL4 支持，并据此选择 QMUL4 或精确的 FP16 路径。
 
 `num_index_heads` 只接受 1/2/4；默认 1。各 head 独立选择历史 page，共享单 head K。H=1 也必须传入四维 Q，并返回三维输出。输出 `out` 必须为相同设备上 contiguous int32，shape 为 `[H,B*Q,16]`。
 

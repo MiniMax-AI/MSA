@@ -11,27 +11,29 @@ license = "MIT"
 license-files = ["LICENSE", "NOTICE", "licenses/*.txt"]
 requires-python = ">=3.10"
 dependencies = [
-    "nvidia-cutlass-dsl[cu13]>=4.5.2",
-    "torch",
-    "cuda-python>=13",
     "apache-tvm-ffi",
-    "numpy",
-    "packaging",
+    "cuda-python>=13",
     "jinja2",
     "ninja",
+    "nvidia-cutlass-dsl[cu13]>=4.5.2",
+    "numpy",
+    "packaging",
+    "torch",
     "typing-extensions",
 ]
 
 [project.optional-dependencies]
+msa-v2 = ["nvidia-cutlass-dsl[cu13]>=4.8.1"]
 test = ["pytest", "nvidia-ml-py", "tomli; python_version < '3.11'"]
 flashinfer = ["flashinfer-python==0.6.17"]
+runtime = ["safetensors"]
 
 [tool.setuptools]
 include-package-data = false
 
 [tool.setuptools.packages.find]
 where = ["training", "."]
-include = ["msa_v1*", "datas*", "inference*"]
+include = ["msa_v1*", "msa_v2*", "ops*", "datas*", "inference*"]
 namespaces = false
 
 [tool.setuptools.package-data]
@@ -94,6 +96,8 @@ testpaths = [
     "tests/test_package_layout.py",
     "tests/test_training_workloads.py",
     "tests/training/msa_v1/cute",
+    "tests/training/msa_v2/cute",
+    "tests/training/ops",
     "tests/inference",
 ]
 markers = [

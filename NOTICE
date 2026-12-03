@@ -2,7 +2,7 @@ MiniMax Sparse Attention
 Copyright (c) 2026 MiniMax
 
 This product includes software developed by third parties. See the
-third-party license sections of README.md and README.en.md for bundled
+third-party license sections of README.md and README.zh-CN.md for bundled
 components and license summaries; runtime dependencies are declared in
 pyproject.toml. The authoritative license text for each third-party component is shipped
 with that component itself (vendored source headers, the LICENSE file
@@ -54,7 +54,8 @@ Where:      third_party/cutlass/ (git submodule), including include/ and
             tools/util/include/; CUTLASS-derived headers in the attention
             and indexer csrc/ directories under inference/msa_v1/.
             SM100 MMA descriptor helpers are in
-            training/msa_v1/_common/mma_sm100_desc.py and
+            training/msa_v1/_common/mma_sm100_desc.py,
+            training/msa_v2/_common/mma_sm100_desc.py and
             inference/msa_v1/attention/prefill/_common/dsl/mma_sm100_desc.py.
 Full text:  third_party/cutlass/LICENSE.txt
 
@@ -123,6 +124,14 @@ Attribution: Retained from the upstream MiniMax Sparse Attention NOTICE
              for co-authored TensorRT-LLM indexerTopK-derived work.
 Full text:  https://www.apache.org/licenses/LICENSE-2.0
 
+SGLang — Apache License 2.0
+
+Copyright 2026 SGLang contributors.
+The MSA v1 composed attention postprocessing code in
+inference/high_tps/msa_v1/csrc/deprecated/attention_composed_subgraph/postprocess.cu
+adapts SGLang Q/K normalization, RoPE and NVFP4 cache handling. The source
+retains its license and attribution.
+
 --------------------------------------------------------------------------------
 FlashAttention — BSD-3-Clause
 --------------------------------------------------------------------------------
@@ -161,13 +170,32 @@ Project:    https://github.com/Dao-AILab/flash-attention
 Where:      Adapted CuTe training and inference helpers in
             training/msa_v1/_common/ and
             inference/msa_v1/attention/prefill/_common/dsl/.
+            MSA v2 adapts the CuTe helpers in training/msa_v2/_common/ and
+            in inference/msa_v2/common/ (tile_scheduler.py,
+            named_barrier.py, copy_utils.py, mask.py, utils.py,
+            cute_dsl_utils.py). The SM100 attention kernels in
+            training/msa_v2/attention/ and inference/msa_v2/attention/
+            (q8kv8/gqa128, q8kv4/gqa128) adapt the warp-specialized pipeline
+            of flash_attn/cute/sm100_hd256_2cta_fmha_forward.py.
+Upstream:   Copyright lines of the adapted files in flash_attn/cute/ at the
+            commit below:
+            tile_scheduler.py: Tri Dao, Siyu Wang, Shengbin Di, Yuxi Chi,
+              Johnsonms, Linfeng Zheng, Haoyan Huang, Lanbo Li, Yun Zhong,
+              Man Yuan, Minmin Sun, Yong Li, Wei Lin;
+            sm100_hd256_2cta_fmha_forward.py: Siyu Wang, Shengbin Di,
+              Yuxi Chi, Johnsonms, Linfeng Zheng, Haoyan Huang, Lanbo Li,
+              Yun Zhong, Man Yuan, Minmin Sun, Yong Li, Wei Lin;
+            named_barrier.py: Jay Shah, Ganesh Bikshandi, Ying Zhang,
+              Vijay Thakkar, Pradeep Ramani, Tri Dao;
+            copy_utils.py: Wentao Guo, Ted Zadouri, Tri Dao;
+            mask.py, utils.py, cute_dsl_utils.py: Tri Dao.
 Full text:  Reproduced above; https://github.com/Dao-AILab/flash-attention/blob/145b1010051dbfd4bdc41a0ae55d495b08d7a458/LICENSE
 
 --------------------------------------------------------------------------------
 Changes to bundled / derived source
 --------------------------------------------------------------------------------
 
-Bundled and derived implementations are adapted to the MSA v1 interfaces,
+Bundled and derived implementations are adapted to the MSA interfaces,
 data contracts, source layout, and supported toolchains. Changes may include
 functional changes, not only include-path or macro adjustments. Source-level
 copyright and license notices remain in place. This NOTICE describes current
@@ -180,7 +208,7 @@ Runtime dependencies (installed via pip, not vendored)
 For runtime dependencies, the authoritative license text is distributed
 with each installed package; consult `pip show <pkg>` for the license
 metadata. Dependency declarations are in pyproject.toml; license summaries
-are in the third-party license sections of README.md and README.en.md.
+are in the third-party license sections of README.md and README.zh-CN.md.
 
 ================================================================================
 Trademarks
@@ -194,3 +222,23 @@ other trademarks referenced in this project are the property of their
 respective owners. The use of any trademark in this NOTICE or in
 README.md is for identification purposes only and does not imply
 endorsement.
+
+
+--------------------------------------------------------------------------------
+NVIDIA GVR TopK references — Apache License 2.0
+--------------------------------------------------------------------------------
+
+Copyright (c) 2026 NVIDIA CORPORATION. All rights reserved.
+
+The MSA v2 TopK implementation adapts the self-sampling, count verification,
+and boundary-refinement organization of NVIDIA TensorRT-LLM GVR2, with MSA
+selection semantics, compact rows, FP16 packed keys, and finite resource plans.
+FP16 collection work also references FlashInfer GVR. This is an adaptation,
+not a complete implementation of the upstream families or decode API.
+
+Where: training/msa_v2/indexer/indexer_topk.py
+References:
+https://github.com/NVIDIA/TensorRT-LLM/tree/11e4c276e445d53394ebb6b3507475c727ba3a22
+  gvr_topk_decode_self_sampling.py and its host plan implementation
+https://github.com/flashinfer-ai/flashinfer/blob/11aa7628bfa599fa4e929cb107cc11131b0f98fa/flashinfer/topk_varlen/kernels/gvr_topk_decode.py
+License text: licenses/FlashInfer-LICENSE.txt (Apache License 2.0).

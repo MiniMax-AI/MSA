@@ -20,10 +20,37 @@
     "training/msa_v1/indexer_tree/m3_indexer.py": "training/msa_v1/indexer_tree/indexer_forward.py",
     "training/msa_v1/indexer_tree/m3_indexer_gemm.py": "training/msa_v1/indexer_tree/indexer_gemm_sm100.py",
     "training/msa_v1/indexer_tree/m3_indexer_lse.py": "training/msa_v1/indexer_tree/indexer_lse.py",
-    "training/msa_v1/indexer_tree/m3_indexer_topk.py": "training/msa_v1/indexer_tree/indexer_topk.py"
+    "training/msa_v1/indexer_tree/m3_indexer_topk.py": "training/msa_v1/indexer_tree/indexer_topk.py",
+    "training/msa_v2/attention/bwd/atten_bwd.py": "training/msa_v2/attention/bwd/atten_bwd_sm100.py",
+    "training/msa_v2/attention/fwd/bf16_tp1.py": "training/msa_v2/attention/fwd/atten_fwd_sm100.py",
+    "training/msa_v2/attention/fwd/q8kv8_tp1.py": "training/msa_v2/attention/fwd/atten_fwd_fp8_sm100.py",
+    "training/msa_v2/indexer/msa_indexer_forward.py": "training/msa_v2/indexer/indexer_forward.py",
+    "training/msa_v2/indexer/msa_indexer_gemm.py": "training/msa_v2/indexer/indexer_gemm_sm100.py",
+    "training/msa_v2/indexer/msa_indexer_schedule.py": "training/msa_v2/indexer/indexer_schedule.py",
+    "training/msa_v2/indexer/msa_indexer_topk.py": "training/msa_v2/indexer/indexer_topk.py"
   },
   "symbols": {
     "training/msa_v1/attention/prepare_k2q_csr.py:SparseK2qCsrBuilderSm100": "training/msa_v1/attention/k2q_csr_builder.py:SparseK2qCsrBuilderSm100",
     "inference/msa_v1/attention/prefill/_common/prepare_k2q_csr.py:SparseK2qCsrBuilderSm100": "inference/msa_v1/attention/prefill/_common/k2q_csr_builder.py:SparseK2qCsrBuilderSm100"
+  },
+  "packages": {
+    "inference/high_tps/msa_v2/ia_moe_q8_dcp8": "inference/high_tps/msa_v2/tp8/ia_moe_q8_dcp8",
+    "inference/high_tps/msa_v2/ia_moe_q8_tp8": "inference/high_tps/msa_v2/tp8/ia_moe_q8_tp8",
+    "inference/high_tps/msa_v2/ia_moe_q8_tp7": "inference/high_tps/msa_v2/tp8/ia_moe_q8_tp7",
+    "inference/high_tps/msa_v2/dspark_draft_tp8": "inference/high_tps/msa_v2/tp8/dspark_draft_tp8",
+    "inference/high_tps/msa_v2/ia_moe_q8_stack": "inference/high_tps/msa_v2/tp16/ia_moe_q8_stack",
+    "inference/high_tps/msa_v2/ia_moe_q1_stack": "inference/high_tps/msa_v2/tp16/ia_moe_q1_stack",
+    "inference/high_tps/msa_v2/indexer_attention": "inference/high_tps/msa_v2/tp16/indexer_attention",
+    "inference/high_tps/msa_v2/indexer_attention_q1": "inference/high_tps/msa_v2/tp16/indexer_attention_q1",
+    "inference/high_tps/msa_v2/dspark_draft": "inference/high_tps/msa_v2/tp16/dspark_draft",
+    "inference/high_tps/msa_v2/moe_mxfp8_q8": "inference/high_tps/msa_v2/tp16/moe_mxfp8_q8",
+    "inference/high_tps/msa_v2/moe_mxfp8_q1": "inference/high_tps/msa_v2/tp16/moe_mxfp8_q1",
+    "inference/high_tps/msa_v2/dense_attention_q8": "inference/high_tps/msa_v2/tp16/dense_attention_q8",
+    "inference/high_tps/msa_v2/dense_attention_q1": "inference/high_tps/msa_v2/tp16/dense_attention_q1",
+    "inference/high_tps/msa_v2/dense_mlp_q8": "inference/high_tps/msa_v2/tp16/dense_mlp_q8",
+    "inference/high_tps/msa_v2/dense_mlp_q1": "inference/high_tps/msa_v2/tp16/dense_mlp_q1",
+    "inference/high_tps/msa_v2/head_draft_q1": "inference/high_tps/msa_v2/tp16/head_draft_q1",
+    "inference/high_tps/msa_v2/nextn_glue_q8": "inference/high_tps/msa_v2/tp16/nextn_glue_q8",
+    "inference/high_tps/msa_v2/nextn_glue_q1": "inference/high_tps/msa_v2/tp16/nextn_glue_q1"
   }
 }

@@ -1,0 +1,111 @@
+[
+ {
+  "source": "training/msa_v2/_common/__init__.py",
+  "dest": "inference/msa_v2/common/__init__.py",
+  "rewrites": [
+   [
+    "msa_v2._common",
+    "inference.msa_v2.common"
+   ]
+  ]
+ },
+ {
+  "source": "training/msa_v2/_common/aot_cache.py",
+  "dest": "inference/msa_v2/common/aot_cache.py",
+  "maintenance": "inference",
+  "origin_sha256": "6c4628967cb07a429a81b49e2e7ab158dae143a0211242083d95a8a289c6df09",
+  "rewrites": [
+   [
+    "msa_v2._common",
+    "inference.msa_v2.common"
+   ]
+  ]
+ },
+ {
+  "source": "training/msa_v2/_common/copy_utils.py",
+  "dest": "inference/msa_v2/common/copy_utils.py",
+  "rewrites": [
+   [
+    "msa_v2._common",
+    "inference.msa_v2.common"
+   ]
+  ],
+  "maintenance": "inference",
+  "origin_sha256": "4622a189304d3835b733de5e7338bb952e35f9afad48d23cb5d6d2379bd477c2",
+  "reviewed_source_sha256": "2e85cdc92fecd5804264f762ebd0daa20c4df0ec3542f22680c3259c3c8fb982"
+ },
+ {
+  "source": "training/msa_v2/_common/cute_dsl_utils.py",
+  "dest": "inference/msa_v2/common/cute_dsl_utils.py",
+  "rewrites": [
+   [
+    "msa_v2._common",
+    "inference.msa_v2.common"
+   ]
+  ],
+  "maintenance": "inference",
+  "origin_sha256": "d0e62e7aaa9d1268fc8a3a539c9f026461dae19185981f8858dcc501e85729b1"
+ },
+ {
+  "source": "training/msa_v2/_common/mask.py",
+  "dest": "inference/msa_v2/common/mask.py",
+  "rewrites": [
+   [
+    "msa_v2._common",
+    "inference.msa_v2.common"
+   ]
+  ],
+  "maintenance": "inference",
+  "origin_sha256": "d88b29c3d494b2ae5cc111801b20d59105b13437a90fba6c4c6952719660236b"
+ },
+ {
+  "source": "training/msa_v2/_common/named_barrier.py",
+  "dest": "inference/msa_v2/common/named_barrier.py",
+  "rewrites": [
+   [
+    "msa_v2._common",
+    "inference.msa_v2.common"
+   ]
+  ],
+  "maintenance": "inference",
+  "origin_sha256": "4b9126fe56ffd230da1aa11d346492db57eb186533a673d741d92d5b73670c25"
+ },
+ {
+  "source": "training/msa_v2/_common/tile_scheduler.py",
+  "dest": "inference/msa_v2/common/tile_scheduler.py",
+  "rewrites": [
+   [
+    "msa_v2._common",
+    "inference.msa_v2.common"
+   ]
+  ],
+  "maintenance": "inference",
+  "origin_sha256": "b425c3abf0e5132b71ba2a43963d64c5c96df9f1444dc56a2a2c7c746b3fd241"
+ },
+ {
+  "source": "training/msa_v2/_common/utils.py",
+  "dest": "inference/msa_v2/common/utils.py",
+  "maintenance": "inference",
+  "origin_sha256": "fa263e02710af4b8b999941c7949d118e6bf9f1d6b348ed603bd17e43e7bd75d",
+  "reviewed_source_sha256": "e4e3f21689735908dbec6b1c5dce46a8cf4f3cf75bd9fd43f552a6202c3ee033",
+  "rewrites": [
+   [
+    "msa_v2._common",
+    "inference.msa_v2.common"
+   ]
+  ]
+ },
+ {
+  "source": "training/msa_v2/attention/fwd/atten_fwd_fp8_sm100.py",
+  "dest": "inference/msa_v2/attention/q8kv8/gqa128/prefill.py",
+  "rewrites": [
+   [
+    "msa_v2._common",
+    "inference.msa_v2.common"
+   ]
+  ],
+  "maintenance": "inference",
+  "origin_sha256": "5c9947e682ef09c4f4c5e5ae1db34c4c71933c2d6e9b5e992c16b4e275c98ddc",
+  "reviewed_source_sha256": "93d03232eb5d3ce650a8be9285c3a49f697a44f8ddb91762907c7b645c7b50c5"
+ }
+]

@@ -54,7 +54,7 @@ def check(mapping, order, symbols=None):
         count += 1
     # Also catch dependencies imported through a source checkout or PYTHONPATH.
     for name, module in list(sys.modules.items()):
-        if name.split(".")[0] in {"msa_v1", "inference"}:
+        if name.split(".")[0] in {"msa_v1", "msa_v2", "inference"}:
             source = getattr(module, "__file__", None)
             if source:
                 assert Path(source).resolve() in installed, (name, source)

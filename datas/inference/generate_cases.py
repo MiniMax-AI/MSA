@@ -460,7 +460,23 @@ def _evenly_spaced(values: Sequence[str], count: int) -> list[str]:
         raise ValueError(f"cannot select {count} values from {len(values)}")
     if count == 1:
         return [values[len(values) // 2]]
-    return [values[index * (len(values) - 1) // (count - 1)] for index in range(count)]
+    return [
+        values[index * (len(values) - 1) // (count - 1)]
+        for index in range(count)
+    ]
+
+
+def _supports_msa_v2_indexer(record: dict[str, object]) -> bool:
+    if record["batch_size"] != 1:
+        return False
+    query_len = record["query_lens"][0]
+    prefix_len = record["prefix_lens"][0]
+    final_kv_len = record["final_kv_lens"][0]
+    return (
+        query_len % 2 == 0
+        and (prefix_len + 1 + 15) // 16 >= 128
+        and final_kv_len <= 65536 * 16
+    )
 
 
 def _select_smoke_test_cases(
@@ -892,6 +908,9 @@ def _make_outputs(
         records,
         msa_v1_gpu_case_ids,
     )
+    indexer_records = [
+        record for record in records if _supports_msa_v2_indexer(record)
+    ]
     by_id = {record["case_id"]: record for record in records}
     cuda_graph_order = sorted(
         gpu_case_ids,
@@ -973,6 +992,20 @@ def _make_outputs(
         raise RuntimeError(
             f"representative strata cover {represented_calls}, expected {weighted_calls}"
         )
+    indexer_benchmark_entries = _make_benchmark_selection(indexer_records)
+    indexer_representatives = [
+        entry
+        for entry in indexer_benchmark_entries
+        if "representative" in entry["tags"]
+    ]
+    indexer_represented_calls = sum(
+        entry["representative_weight"] for entry in indexer_representatives
+    )
+    expected_indexer_calls = sum(record["count"] for record in indexer_records)
+    if indexer_represented_calls != expected_indexer_calls:
+        raise RuntimeError(
+            "MSA v2 indexer representative weights do not cover compatible calls"
+        )
     benchmark_selection = {
         "schema_version": SCHEMA_VERSION,
         "case_kind": "inference_prefill_benchmark_selection",
@@ -1004,6 +1037,18 @@ def _make_outputs(
             "max_final_kv_buckets": ["<=32K", "32K-64K", "64K-128K", ">128K"],
         },
         "cases": benchmark_entries,
+        "operator_selections": {
+            "msa_v2_indexer": {
+                "contract": (
+                    "batch_size=1, even query length, at least 128 visible "
+                    "blocks for the first query, final KV no larger than 1M"
+                ),
+                "case_count": len(indexer_benchmark_entries),
+                "representative_case_count": len(indexer_representatives),
+                "represented_calls": indexer_represented_calls,
+                "cases": indexer_benchmark_entries,
+            }
+        },
     }
     return {
         **manifest_outputs,

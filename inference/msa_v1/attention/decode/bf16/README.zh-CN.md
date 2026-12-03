@@ -61,6 +61,11 @@ TopK 保存 logical page ID，有效前缀后的 padding 为 `-1`。历史页不
 每个 `seq_lens` 必须至少为 Q。每行有效 TopK 项数必须为 `min(K, local_page + 1)`，
 page table 的有效映射须指向 K/V cache 范围内的物理页。
 
+`plan()` 在 GPU 上构造 block table，不把 device 数据读回 host，因此不检查上述内容；
+违反约束的 metadata 结果未定义。设置 `MSA_V1_DEBUG_VALIDATE=1` 时，`plan()` 检查 metadata，
+`run()` 检查 K/V page 覆盖；这些检查会与 host 同步，Graph capture 中自动跳过，环境变量在
+import 时读取一次。早期版本在每次 `plan()` 中执行这些检查，依赖这些报错的调用方需设置该变量。
+
 ## 运行约束
 
 通过 `python -m pip install -e '.[flashinfer]'` 安装可选依赖

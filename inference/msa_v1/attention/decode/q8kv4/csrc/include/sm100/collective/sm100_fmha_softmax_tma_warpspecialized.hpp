@@ -137,10 +137,21 @@ template <class Traits> struct Sm100FmhaSoftmaxTmaWarpspecialized {
     Sm100FmhaNamedBarrier::sync(128, kReductionBarrierId);
   }
 
+  // Column-max reduction slot of a tile. Consecutive tiles alternate between two slots: the
+  // atomicMax into a slot two tiles later is ordered after this tile's read by the intervening
+  // tile's warpgroup barrier, so no barrier is needed after the read.
+  CUTLASS_DEVICE static uint32_t *reduction_slot(Storage &storage, int s_stage) {
+    return reinterpret_cast<uint32_t *>((s_stage & 1) == 0 ? storage.smem_softmax_red0.data
+                                                           : storage.smem_softmax_red1.data);
+  }
+
   CUTLASS_DEVICE static void init_reduction_smem(Storage &storage, int warp_group_lane) {
-    uint32_t *smem = reinterpret_cast<uint32_t *>(storage.smem_softmax_red0.data);
+    // Every thread has read the previous item's last column max before either slot is reset.
+    warpgroup_sync();
     if (warp_group_lane < Traits::kHeadGroup) {
-      smem[warp_group_lane] = float_to_ordered_uint(-FLT_MAX);
+      uint32_t const neg_max = float_to_ordered_uint(-FLT_MAX);
+      reduction_slot(storage, 0)[warp_group_lane] = neg_max;
+      reduction_slot(storage, 1)[warp_group_lane] = neg_max;
     }
     warpgroup_sync();
   }
@@ -230,8 +241,8 @@ template <class Traits> struct Sm100FmhaSoftmaxTmaWarpspecialized {
   }
 
   CUTLASS_DEVICE static void reduce_col_max(Storage &storage, ColumnFragment &values,
-                                            int warp_group_lane) {
-    uint32_t *smem = reinterpret_cast<uint32_t *>(storage.smem_softmax_red0.data);
+                                            int warp_group_lane, int s_stage) {
+    uint32_t *smem = reduction_slot(storage, s_stage);
     if constexpr (Traits::kHeadGroup == 8) {
       int const col_base = (warp_group_lane & 3) * kColumnsPerThread;
       int const row_idx = (warp_group_lane & 31) / 4;
@@ -468,7 +479,7 @@ template <class Traits> struct Sm100FmhaSoftmaxTmaWarpspecialized {
       apply_dense_tail_mask(qk, tile, kv_len, warp_group_lane);
     }
     local_col_max(new_max, qk);
-    reduce_col_max(storage, new_max, warp_group_lane);
+    reduce_col_max(storage, new_max, warp_group_lane, s_stage);
 
     ColumnFragment corr;
     make_corr(old_max, new_max, scale_softmax_log2, corr);

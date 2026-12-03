@@ -58,7 +58,10 @@ Callers may pass preallocated `out` and `lse` tensors to `run()`.
   alignment.
 - Head counts are inferred from TopK's leading dimension. Local 64/4 and 16/1
   heads are supported without head replication.
-- `cu_seqlens_k` is the only source of KV lengths.
+- `cu_seqlens_k` is the only source of KV lengths. Query `q_idx` of request `b` sits at
+  `kv_len[b] - q_len[b] + q_idx`.
+- One plan serves every layer while `topk_indices`, `page_table` and the cumulative lengths
+  stay unchanged; call `plan()` again when any of them changes.
 - Call `plan()` outside CUDA Graph capture and preallocate `out` and `lse` during capture.
 - NVFP4 dequantization requires CUDA Toolkit 13.4 or newer.
 

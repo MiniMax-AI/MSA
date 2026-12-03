@@ -1,0 +1,39 @@
+#pragma once
+// The page ring of the index kernel's projection unit engine (namespace m3idxtc): the producer
+// warps stream weight pages into kRingSlots shared-memory slots (full / empty mbarriers per slot),
+// the consumer warps take them in order; and the register split of the two roles.
+#include "indexer_tc_sync.cuh"
+
+namespace m3idxtc {
+using namespace m3ia;
+
+struct Ring {
+  uint32_t ring_s;
+  uint32_t full_s;
+  uint32_t empty_s;
+};
+
+__device__ __forceinline__ void ring_init_barriers(uint64_t *bars) {
+  const int lane = int(threadIdx.x) - (kConsumerThreads + 32);
+  if (lane >= 0 && lane < kRingSlots) {
+    mbar_init(smem_u32(bars + lane), kProducerWarps);
+    mbar_init(smem_u32(bars + kRingSlots + lane), kConsumerThreads);
+    mbar_fence_init();
+  }
+}
+__device__ __forceinline__ Ring make_ring(uint8_t *ring, uint64_t *bars) {
+  return Ring{smem_u32(ring), smem_u32(bars), smem_u32(bars + kRingSlots)};
+}
+
+struct Consumer {
+  Ring ring;
+  uint32_t item;
+
+  __device__ __forceinline__ void release(int) {
+    const uint32_t slot = item & (kRingSlots - 1);
+    __syncwarp();
+    mbar_arrive(ring.empty_s + slot * 8);
+    ++item;
+  }
+};
+} // namespace m3idxtc

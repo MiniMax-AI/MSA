@@ -31,6 +31,5 @@ accepts TopK and page-table metadata through `plan()` and converts per-layer K/V
 
 ## Runtime requirements
 
-Only SM100 and SM103 are supported. CUDA 13.4 or newer uses the public QMUL4 instruction;
-older supported toolkits use the exact FP16 dequantization fallback. Call `plan()` outside
+Only SM100 and SM103 are supported. This operator uses QMUL4 and requires CUDA Toolkit 13.4 or newer. Call `plan()` outside
 CUDA Graph capture and provide preallocated outputs to `run()` during capture.

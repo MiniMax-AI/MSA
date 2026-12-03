@@ -1,4 +1,13 @@
-"""Canonical RL-rollout benchmark cases for MSA v1 decode operators."""
+"""Canonical RL-rollout benchmark cases for MSA v1 decode operators.
+
+Every MSA v1 decode operator reuses these cases. The score is the weighted
+arithmetic mean of each case's CUDA Graph E2E median, reported with each
+case's weighted contribution. Timing uses 5 Graph warmups and 20 timed
+replays of 120 decode calls per Graph; a small working set replays a full
+bank of Graphs per sample. Every case is cold-cache: disjoint physical-page
+rotation keeps the rotated working set at least twice the device L2, without
+an L2 flush kernel in the timed region.
+"""
 
 from __future__ import annotations
 

@@ -357,7 +357,7 @@ class M3IndexerGemmSm100:
         payload_row = physical_base - payload_stage * cutlass.Int32(128)
         stat_iter = mTileStat.iterator + cute.crd2idx(
             (
-                tile_storage_idx,
+                cutlass.Int64(tile_storage_idx),
                 payload_stage,
                 payload_row,
             ),

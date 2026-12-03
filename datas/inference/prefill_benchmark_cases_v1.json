@@ -1849,5 +1849,1904 @@
       "useful_flops": 82354470912,
       "topk_candidate_entries": 2529136
     }
-  ]
+  ],
+  "operator_selections": {
+    "msa_v2_indexer": {
+      "contract": "batch_size=1, even query length, at least 128 visible blocks for the first query, final KV no larger than 1M",
+      "case_count": 128,
+      "representative_case_count": 16,
+      "represented_calls": 7734,
+      "cases": [
+        {
+          "case_id": "prefill_e6278937da7910c051e2",
+          "tags": [
+            "representative"
+          ],
+          "count": 1,
+          "batch_size": 1,
+          "total_q": 172,
+          "max_final_kv": 54444,
+          "valid_q_tiles": 1,
+          "useful_flops": 2391146496,
+          "topk_candidate_entries": 73144,
+          "representative_weight": 700,
+          "stratum": "b1/t1_3/k_32_64k"
+        },
+        {
+          "case_id": "prefill_136b7a57c1b97b541bbb",
+          "tags": [
+            "representative"
+          ],
+          "count": 1,
+          "batch_size": 1,
+          "total_q": 334,
+          "max_final_kv": 86222,
+          "valid_q_tiles": 2,
+          "useful_flops": 7353073664,
+          "topk_candidate_entries": 224732,
+          "representative_weight": 730,
+          "stratum": "b1/t1_3/k_64_128k"
+        },
+        {
+          "case_id": "prefill_4a9d0a57361557ceebb3",
+          "tags": [
+            "representative"
+          ],
+          "count": 1,
+          "batch_size": 1,
+          "total_q": 344,
+          "max_final_kv": 143320,
+          "valid_q_tiles": 2,
+          "useful_flops": 12600999936,
+          "topk_candidate_entries": 384896,
+          "representative_weight": 166,
+          "stratum": "b1/t1_3/k_gt_128k"
+        },
+        {
+          "case_id": "prefill_a36eb0b506632f686fe5",
+          "tags": [
+            "representative"
+          ],
+          "count": 1,
+          "batch_size": 1,
+          "total_q": 332,
+          "max_final_kv": 18380,
+          "valid_q_tiles": 2,
+          "useful_flops": 1543110656,
+          "topk_candidate_entries": 47424,
+          "representative_weight": 317,
+          "stratum": "b1/t1_3/k_le_32k"
+        },
+        {
+          "case_id": "prefill_d22a4b5be28082b9ab95",
+          "tags": [
+            "representative"
+          ],
+          "count": 1,
+          "batch_size": 1,
+          "total_q": 9844,
+          "max_final_kv": 48884,
+          "valid_q_tiles": 39,
+          "useful_flops": 110625947648,
+          "topk_candidate_entries": 3385880,
+          "representative_weight": 60,
+          "stratum": "b1/t21_63/k_32_64k"
+        },
+        {
+          "case_id": "prefill_2dd0fe860f2393ef324f",
+          "tags": [
+            "representative"
+          ],
+          "count": 1,
+          "batch_size": 1,
+          "total_q": 8794,
+          "max_final_kv": 91482,
+          "valid_q_tiles": 35,
+          "useful_flops": 195907682304,
+          "topk_candidate_entries": 5987422,
+          "representative_weight": 57,
+          "stratum": "b1/t21_63/k_64_128k"
+        },
+        {
+          "case_id": "prefill_7ecbb3c8efd8aea03539",
+          "tags": [
+            "representative"
+          ],
+          "count": 1,
+          "batch_size": 1,
+          "total_q": 7168,
+          "max_final_kv": 139264,
+          "valid_q_tiles": 28,
+          "useful_flops": 248856444928,
+          "topk_candidate_entries": 7601664,
+          "representative_weight": 7,
+          "stratum": "b1/t21_63/k_gt_128k"
+        },
+        {
+          "case_id": "prefill_e26dac5aac40d4c267ec",
+          "tags": [
+            "representative"
+          ],
+          "count": 1,
+          "batch_size": 1,
+          "total_q": 10946,
+          "max_final_kv": 20930,
+          "valid_q_tiles": 43,
+          "useful_flops": 43134418944,
+          "topk_candidate_entries": 1327304,
+          "representative_weight": 18,
+          "stratum": "b1/t21_63/k_le_32k"
+        },
+        {
+          "case_id": "prefill_36d8d7ac7e52c5d67548",
+          "tags": [
+            "representative"
+          ],
+          "count": 1,
+          "batch_size": 1,
+          "total_q": 1404,
+          "max_final_kv": 46844,
+          "valid_q_tiles": 6,
+          "useful_flops": 16561602560,
+          "topk_candidate_entries": 506824,
+          "representative_weight": 237,
+          "stratum": "b1/t4_20/k_32_64k"
+        },
+        {
+          "case_id": "prefill_247ae467810aea26ebbf",
+          "tags": [
+            "representative"
+          ],
+          "count": 1,
+          "batch_size": 1,
+          "total_q": 1626,
+          "max_final_kv": 93146,
+          "valid_q_tiles": 7,
+          "useful_flops": 38407962624,
+          "topk_candidate_entries": 1173744,
+          "representative_weight": 274,
+          "stratum": "b1/t4_20/k_64_128k"
+        },
+        {
+          "case_id": "prefill_6534376443ef57d96092",
+          "tags": [
+            "representative"
+          ],
+          "count": 1,
+          "batch_size": 1,
+          "total_q": 1680,
+          "max_final_kv": 146448,
+          "valid_q_tiles": 7,
+          "useful_flops": 62595792896,
+          "topk_candidate_entries": 1911952,
+          "representative_weight": 97,
+          "stratum": "b1/t4_20/k_gt_128k"
+        },
+        {
+          "case_id": "prefill_f5f33b2b26c5e05ff835",
+          "tags": [
+            "representative"
+          ],
+          "count": 1,
+          "batch_size": 1,
+          "total_q": 1692,
+          "max_final_kv": 20764,
+          "valid_q_tiles": 7,
+          "useful_flops": 8600158208,
+          "topk_candidate_entries": 264148,
+          "representative_weight": 210,
+          "stratum": "b1/t4_20/k_le_32k"
+        },
+        {
+          "case_id": "prefill_c17ccf7fbbb5d1ee5648",
+          "tags": [
+            "representative"
+          ],
+          "count": 3,
+          "batch_size": 1,
+          "total_q": 16384,
+          "max_final_kv": 47744,
+          "valid_q_tiles": 64,
+          "useful_flops": 165624676352,
+          "topk_candidate_entries": 5070848,
+          "representative_weight": 2471,
+          "stratum": "b1/t64_plus/k_32_64k"
+        },
+        {
+          "case_id": "prefill_167dfbd500b44961b5cb",
+          "tags": [
+            "representative"
+          ],
+          "count": 3,
+          "batch_size": 1,
+          "total_q": 16384,
+          "max_final_kv": 84480,
+          "valid_q_tiles": 64,
+          "useful_flops": 319706628096,
+          "topk_candidate_entries": 9773056,
+          "representative_weight": 1345,
+          "stratum": "b1/t64_plus/k_64_128k"
+        },
+        {
+          "case_id": "prefill_d29bd020e01f73ad62dc",
+          "tags": [
+            "representative",
+            "stress_issued_flops",
+            "stress_score_workspace",
+            "stress_topk_candidates"
+          ],
+          "count": 2,
+          "batch_size": 1,
+          "total_q": 16384,
+          "max_final_kv": 173824,
+          "valid_q_tiles": 64,
+          "useful_flops": 694442524672,
+          "topk_candidate_entries": 21209088,
+          "representative_weight": 35,
+          "stratum": "b1/t64_plus/k_gt_128k"
+        },
+        {
+          "case_id": "prefill_34d5c963ddbc73bd8549",
+          "tags": [
+            "representative"
+          ],
+          "count": 6,
+          "batch_size": 1,
+          "total_q": 16384,
+          "max_final_kv": 27136,
+          "valid_q_tiles": 64,
+          "useful_flops": 79188459520,
+          "topk_candidate_entries": 2433024,
+          "representative_weight": 1010,
+          "stratum": "b1/t64_plus/k_le_32k"
+        },
+        {
+          "case_id": "prefill_7953b8e79a90685965e9",
+          "tags": [
+            "batch_anchor",
+            "hot",
+            "stress_candidate_tasks",
+            "stress_lpt_imbalance",
+            "stress_query_skew",
+            "stress_valid_tasks"
+          ],
+          "count": 511,
+          "batch_size": 1,
+          "total_q": 16384,
+          "max_final_kv": 26368,
+          "valid_q_tiles": 64,
+          "useful_flops": 75967234048,
+          "topk_candidate_entries": 2334720
+        },
+        {
+          "case_id": "prefill_eefbbd8dfa0a2f8fe71b",
+          "tags": [
+            "hot",
+            "stress_candidate_tasks",
+            "stress_lpt_imbalance",
+            "stress_query_skew",
+            "stress_valid_tasks"
+          ],
+          "count": 415,
+          "batch_size": 1,
+          "total_q": 16384,
+          "max_final_kv": 42752,
+          "valid_q_tiles": 64,
+          "useful_flops": 144686710784,
+          "topk_candidate_entries": 4431872
+        },
+        {
+          "case_id": "prefill_934338992d6b2743ade5",
+          "tags": [
+            "hot",
+            "stress_candidate_tasks",
+            "stress_lpt_imbalance",
+            "stress_query_skew",
+            "stress_valid_tasks"
+          ],
+          "count": 295,
+          "batch_size": 1,
+          "total_q": 16384,
+          "max_final_kv": 59136,
+          "valid_q_tiles": 64,
+          "useful_flops": 213406187520,
+          "topk_candidate_entries": 6529024
+        },
+        {
+          "case_id": "prefill_5c729f270ae5caa65c73",
+          "tags": [
+            "hot",
+            "stress_candidate_tasks",
+            "stress_lpt_imbalance",
+            "stress_query_skew",
+            "stress_valid_tasks"
+          ],
+          "count": 265,
+          "batch_size": 1,
+          "total_q": 16384,
+          "max_final_kv": 26496,
+          "valid_q_tiles": 64,
+          "useful_flops": 76504104960,
+          "topk_candidate_entries": 2351104
+        },
+        {
+          "case_id": "prefill_39efaabf4fe03c815c1e",
+          "tags": [
+            "hot",
+            "stress_candidate_tasks",
+            "stress_lpt_imbalance",
+            "stress_query_skew",
+            "stress_valid_tasks"
+          ],
+          "count": 197,
+          "batch_size": 1,
+          "total_q": 16384,
+          "max_final_kv": 42880,
+          "valid_q_tiles": 64,
+          "useful_flops": 145223581696,
+          "topk_candidate_entries": 4448256
+        },
+        {
+          "case_id": "prefill_8bd3c2ca761c9e8ac8b7",
+          "tags": [
+            "hot",
+            "stress_candidate_tasks",
+            "stress_lpt_imbalance",
+            "stress_query_skew",
+            "stress_valid_tasks"
+          ],
+          "count": 188,
+          "batch_size": 1,
+          "total_q": 16384,
+          "max_final_kv": 75520,
+          "valid_q_tiles": 64,
+          "useful_flops": 282125664256,
+          "topk_candidate_entries": 8626176
+        },
+        {
+          "case_id": "prefill_6a5688f1ea4c111ef7ff",
+          "tags": [
+            "hot",
+            "stress_candidate_tasks",
+            "stress_lpt_imbalance",
+            "stress_query_skew",
+            "stress_valid_tasks"
+          ],
+          "count": 142,
+          "batch_size": 1,
+          "total_q": 16384,
+          "max_final_kv": 59264,
+          "valid_q_tiles": 64,
+          "useful_flops": 213943058432,
+          "topk_candidate_entries": 6545408
+        },
+        {
+          "case_id": "prefill_0b0e59728537e206ef55",
+          "tags": [
+            "hot",
+            "stress_candidate_tasks",
+            "stress_lpt_imbalance",
+            "stress_query_skew",
+            "stress_valid_tasks"
+          ],
+          "count": 107,
+          "batch_size": 1,
+          "total_q": 16384,
+          "max_final_kv": 91904,
+          "valid_q_tiles": 64,
+          "useful_flops": 350845140992,
+          "topk_candidate_entries": 10723328
+        },
+        {
+          "case_id": "prefill_7bd48a41f12de7a30c49",
+          "tags": [
+            "hot",
+            "stress_candidate_tasks",
+            "stress_lpt_imbalance",
+            "stress_query_skew",
+            "stress_valid_tasks"
+          ],
+          "count": 64,
+          "batch_size": 1,
+          "total_q": 16384,
+          "max_final_kv": 75648,
+          "valid_q_tiles": 64,
+          "useful_flops": 282662535168,
+          "topk_candidate_entries": 8642560
+        },
+        {
+          "case_id": "prefill_70c7ce5efee05f99d8b0",
+          "tags": [
+            "hot",
+            "stress_candidate_tasks",
+            "stress_lpt_imbalance",
+            "stress_query_skew",
+            "stress_valid_tasks"
+          ],
+          "count": 63,
+          "batch_size": 1,
+          "total_q": 16384,
+          "max_final_kv": 108288,
+          "valid_q_tiles": 64,
+          "useful_flops": 419564617728,
+          "topk_candidate_entries": 12820480
+        },
+        {
+          "case_id": "prefill_30d5e7a472876cd9dfc4",
+          "tags": [
+            "hot",
+            "stress_candidate_tasks",
+            "stress_lpt_imbalance",
+            "stress_query_skew",
+            "stress_valid_tasks"
+          ],
+          "count": 42,
+          "batch_size": 1,
+          "total_q": 16384,
+          "max_final_kv": 42496,
+          "valid_q_tiles": 64,
+          "useful_flops": 143612968960,
+          "topk_candidate_entries": 4399104
+        },
+        {
+          "case_id": "prefill_7bf22c13b8cd429ccec4",
+          "tags": [
+            "hot",
+            "stress_candidate_tasks",
+            "stress_lpt_imbalance",
+            "stress_query_skew",
+            "stress_valid_tasks"
+          ],
+          "count": 33,
+          "batch_size": 1,
+          "total_q": 16384,
+          "max_final_kv": 58880,
+          "valid_q_tiles": 64,
+          "useful_flops": 212332445696,
+          "topk_candidate_entries": 6496256
+        },
+        {
+          "case_id": "prefill_bb91cdccb8f97a780df9",
+          "tags": [
+            "hot",
+            "stress_candidate_tasks",
+            "stress_lpt_imbalance",
+            "stress_query_skew",
+            "stress_valid_tasks"
+          ],
+          "count": 33,
+          "batch_size": 1,
+          "total_q": 16384,
+          "max_final_kv": 92032,
+          "valid_q_tiles": 64,
+          "useful_flops": 351382011904,
+          "topk_candidate_entries": 10739712
+        },
+        {
+          "case_id": "prefill_9c0aa6e69d3086b14e5e",
+          "tags": [
+            "hot",
+            "stress_candidate_tasks",
+            "stress_lpt_imbalance",
+            "stress_query_skew",
+            "stress_valid_tasks"
+          ],
+          "count": 30,
+          "batch_size": 1,
+          "total_q": 16384,
+          "max_final_kv": 42624,
+          "valid_q_tiles": 64,
+          "useful_flops": 144149839872,
+          "topk_candidate_entries": 4415488
+        },
+        {
+          "case_id": "prefill_03bf8afa1b4c2ee51e30",
+          "tags": [
+            "hot",
+            "stress_candidate_tasks",
+            "stress_lpt_imbalance",
+            "stress_query_skew",
+            "stress_valid_tasks"
+          ],
+          "count": 25,
+          "batch_size": 1,
+          "total_q": 16384,
+          "max_final_kv": 42368,
+          "valid_q_tiles": 64,
+          "useful_flops": 143076098048,
+          "topk_candidate_entries": 4382720
+        },
+        {
+          "case_id": "prefill_7787a3475b5acebb7f9b",
+          "tags": [
+            "hot",
+            "stress_candidate_tasks",
+            "stress_lpt_imbalance",
+            "stress_query_skew",
+            "stress_valid_tasks"
+          ],
+          "count": 23,
+          "batch_size": 1,
+          "total_q": 16384,
+          "max_final_kv": 42240,
+          "valid_q_tiles": 64,
+          "useful_flops": 142539227136,
+          "topk_candidate_entries": 4366336
+        },
+        {
+          "case_id": "prefill_904bab42efc30d8e6622",
+          "tags": [
+            "hot",
+            "stress_candidate_tasks",
+            "stress_lpt_imbalance",
+            "stress_query_skew",
+            "stress_valid_tasks"
+          ],
+          "count": 21,
+          "batch_size": 1,
+          "total_q": 16384,
+          "max_final_kv": 124672,
+          "valid_q_tiles": 64,
+          "useful_flops": 488284094464,
+          "topk_candidate_entries": 14917632
+        },
+        {
+          "case_id": "prefill_bcf658634859e3d74723",
+          "tags": [
+            "hot",
+            "stress_candidate_tasks",
+            "stress_lpt_imbalance",
+            "stress_query_skew",
+            "stress_valid_tasks"
+          ],
+          "count": 21,
+          "batch_size": 1,
+          "total_q": 16384,
+          "max_final_kv": 75264,
+          "valid_q_tiles": 64,
+          "useful_flops": 281051922432,
+          "topk_candidate_entries": 8593408
+        },
+        {
+          "case_id": "prefill_8ecc2f3f2006f86d4c89",
+          "tags": [
+            "hot",
+            "stress_candidate_tasks",
+            "stress_lpt_imbalance",
+            "stress_query_skew",
+            "stress_valid_tasks"
+          ],
+          "count": 20,
+          "batch_size": 1,
+          "total_q": 16384,
+          "max_final_kv": 59008,
+          "valid_q_tiles": 64,
+          "useful_flops": 212869316608,
+          "topk_candidate_entries": 6512640
+        },
+        {
+          "case_id": "prefill_910e7b213a0912ece5cf",
+          "tags": [
+            "hot",
+            "stress_candidate_tasks",
+            "stress_lpt_imbalance",
+            "stress_query_skew",
+            "stress_valid_tasks"
+          ],
+          "count": 19,
+          "batch_size": 1,
+          "total_q": 16384,
+          "max_final_kv": 41600,
+          "valid_q_tiles": 64,
+          "useful_flops": 139854872576,
+          "topk_candidate_entries": 4284416
+        },
+        {
+          "case_id": "prefill_37e644175fe8d5caf983",
+          "tags": [
+            "hot",
+            "stress_candidate_tasks",
+            "stress_lpt_imbalance",
+            "stress_query_skew",
+            "stress_valid_tasks"
+          ],
+          "count": 18,
+          "batch_size": 1,
+          "total_q": 16384,
+          "max_final_kv": 58752,
+          "valid_q_tiles": 64,
+          "useful_flops": 211795574784,
+          "topk_candidate_entries": 6479872
+        },
+        {
+          "case_id": "prefill_7063879c128f8813cc27",
+          "tags": [
+            "hot",
+            "stress_candidate_tasks",
+            "stress_lpt_imbalance",
+            "stress_query_skew",
+            "stress_valid_tasks"
+          ],
+          "count": 17,
+          "batch_size": 1,
+          "total_q": 16384,
+          "max_final_kv": 41472,
+          "valid_q_tiles": 64,
+          "useful_flops": 139318001664,
+          "topk_candidate_entries": 4268032
+        },
+        {
+          "case_id": "prefill_13cfa46f3d5d7e93b1ab",
+          "tags": [
+            "hot",
+            "stress_candidate_tasks",
+            "stress_lpt_imbalance",
+            "stress_query_skew",
+            "stress_valid_tasks"
+          ],
+          "count": 16,
+          "batch_size": 1,
+          "total_q": 16384,
+          "max_final_kv": 57984,
+          "valid_q_tiles": 64,
+          "useful_flops": 208574349312,
+          "topk_candidate_entries": 6381568
+        },
+        {
+          "case_id": "prefill_2b6de3088e2a710cd147",
+          "tags": [
+            "hot",
+            "stress_candidate_tasks",
+            "stress_lpt_imbalance",
+            "stress_query_skew",
+            "stress_valid_tasks"
+          ],
+          "count": 15,
+          "batch_size": 1,
+          "total_q": 16384,
+          "max_final_kv": 91648,
+          "valid_q_tiles": 64,
+          "useful_flops": 349771399168,
+          "topk_candidate_entries": 10690560
+        },
+        {
+          "case_id": "prefill_31c2cd24054feb5df52f",
+          "tags": [
+            "hot",
+            "stress_candidate_tasks",
+            "stress_lpt_imbalance",
+            "stress_query_skew",
+            "stress_valid_tasks"
+          ],
+          "count": 15,
+          "batch_size": 1,
+          "total_q": 16384,
+          "max_final_kv": 75392,
+          "valid_q_tiles": 64,
+          "useful_flops": 281588793344,
+          "topk_candidate_entries": 8609792
+        },
+        {
+          "case_id": "prefill_05390a507dbc3b67edff",
+          "tags": [
+            "hot",
+            "stress_candidate_tasks",
+            "stress_lpt_imbalance",
+            "stress_query_skew",
+            "stress_valid_tasks"
+          ],
+          "count": 14,
+          "batch_size": 1,
+          "total_q": 16384,
+          "max_final_kv": 75136,
+          "valid_q_tiles": 64,
+          "useful_flops": 280515051520,
+          "topk_candidate_entries": 8577024
+        },
+        {
+          "case_id": "prefill_05b7395dd14b7486455d",
+          "tags": [
+            "hot",
+            "stress_candidate_tasks",
+            "stress_lpt_imbalance",
+            "stress_query_skew",
+            "stress_valid_tasks"
+          ],
+          "count": 14,
+          "batch_size": 1,
+          "total_q": 16384,
+          "max_final_kv": 58624,
+          "valid_q_tiles": 64,
+          "useful_flops": 211258703872,
+          "topk_candidate_entries": 6463488
+        },
+        {
+          "case_id": "prefill_1408031baf4a2aed934d",
+          "tags": [
+            "hot",
+            "stress_candidate_tasks",
+            "stress_lpt_imbalance",
+            "stress_query_skew",
+            "stress_valid_tasks"
+          ],
+          "count": 14,
+          "batch_size": 1,
+          "total_q": 16384,
+          "max_final_kv": 42112,
+          "valid_q_tiles": 64,
+          "useful_flops": 142002356224,
+          "topk_candidate_entries": 4349952
+        },
+        {
+          "case_id": "prefill_3a07a4c16ef2b659f8fd",
+          "tags": [
+            "hot",
+            "stress_candidate_tasks",
+            "stress_lpt_imbalance",
+            "stress_query_skew",
+            "stress_valid_tasks"
+          ],
+          "count": 14,
+          "batch_size": 1,
+          "total_q": 16384,
+          "max_final_kv": 75008,
+          "valid_q_tiles": 64,
+          "useful_flops": 279978180608,
+          "topk_candidate_entries": 8560640
+        },
+        {
+          "case_id": "prefill_c5ccc7000e276d135cb8",
+          "tags": [
+            "hot",
+            "stress_candidate_tasks",
+            "stress_lpt_imbalance",
+            "stress_query_skew",
+            "stress_valid_tasks"
+          ],
+          "count": 14,
+          "batch_size": 1,
+          "total_q": 16384,
+          "max_final_kv": 108416,
+          "valid_q_tiles": 64,
+          "useful_flops": 420101488640,
+          "topk_candidate_entries": 12836864
+        },
+        {
+          "case_id": "prefill_1328d6d4f79f20e239eb",
+          "tags": [
+            "hot",
+            "stress_lpt_imbalance"
+          ],
+          "count": 13,
+          "batch_size": 1,
+          "total_q": 16384,
+          "max_final_kv": 36224,
+          "valid_q_tiles": 64,
+          "useful_flops": 117306294272,
+          "topk_candidate_entries": 3596288
+        },
+        {
+          "case_id": "prefill_1e827c5434f60822cdef",
+          "tags": [
+            "hot"
+          ],
+          "count": 13,
+          "batch_size": 1,
+          "total_q": 16384,
+          "max_final_kv": 52608,
+          "valid_q_tiles": 64,
+          "useful_flops": 186025771008,
+          "topk_candidate_entries": 5693440
+        },
+        {
+          "case_id": "prefill_b75e2fee15148dca9acb",
+          "tags": [
+            "stress_tile_waste"
+          ],
+          "count": 1,
+          "batch_size": 1,
+          "total_q": 20,
+          "max_final_kv": 55188,
+          "valid_q_tiles": 1,
+          "useful_flops": 282460160,
+          "topk_candidate_entries": 8640
+        },
+        {
+          "case_id": "prefill_ed173f6b3cdc11c49f0c",
+          "tags": [
+            "stress_issued_flops",
+            "stress_max_final_kv",
+            "stress_score_workspace",
+            "stress_topk_candidates"
+          ],
+          "count": 1,
+          "batch_size": 1,
+          "total_q": 16384,
+          "max_final_kv": 321280,
+          "valid_q_tiles": 64,
+          "useful_flops": 1312917815296,
+          "topk_candidate_entries": 40083456
+        },
+        {
+          "case_id": "prefill_da142983c78b9b6c4793",
+          "tags": [
+            "stress_tile_waste"
+          ],
+          "count": 1,
+          "batch_size": 1,
+          "total_q": 28,
+          "max_final_kv": 44188,
+          "valid_q_tiles": 1,
+          "useful_flops": 316538880,
+          "topk_candidate_entries": 9688
+        },
+        {
+          "case_id": "prefill_fe4e08d44d7e24323add",
+          "tags": [
+            "stress_issued_flops",
+            "stress_max_final_kv",
+            "stress_score_workspace",
+            "stress_topk_candidates"
+          ],
+          "count": 1,
+          "batch_size": 1,
+          "total_q": 16384,
+          "max_final_kv": 304896,
+          "valid_q_tiles": 64,
+          "useful_flops": 1244198338560,
+          "topk_candidate_entries": 37986304
+        },
+        {
+          "case_id": "prefill_6ef934d2bbe2d6b5e8f7",
+          "tags": [
+            "stress_tile_waste"
+          ],
+          "count": 1,
+          "batch_size": 1,
+          "total_q": 34,
+          "max_final_kv": 93602,
+          "valid_q_tiles": 1,
+          "useful_flops": 814415872,
+          "topk_candidate_entries": 24888
+        },
+        {
+          "case_id": "prefill_3ecd694ae3df135d14b6",
+          "tags": [
+            "stress_issued_flops",
+            "stress_max_final_kv",
+            "stress_score_workspace",
+            "stress_topk_candidates"
+          ],
+          "count": 1,
+          "batch_size": 1,
+          "total_q": 16384,
+          "max_final_kv": 288512,
+          "valid_q_tiles": 64,
+          "useful_flops": 1175478861824,
+          "topk_candidate_entries": 35889152
+        },
+        {
+          "case_id": "prefill_cc3444db59a32bf48ee3",
+          "tags": [
+            "stress_tile_waste"
+          ],
+          "count": 1,
+          "batch_size": 1,
+          "total_q": 36,
+          "max_final_kv": 60964,
+          "valid_q_tiles": 1,
+          "useful_flops": 561512448,
+          "topk_candidate_entries": 17172
+        },
+        {
+          "case_id": "prefill_771aec82a29a11832d86",
+          "tags": [
+            "stress_issued_flops",
+            "stress_max_final_kv",
+            "stress_score_workspace",
+            "stress_topk_candidates"
+          ],
+          "count": 1,
+          "batch_size": 1,
+          "total_q": 16384,
+          "max_final_kv": 272128,
+          "valid_q_tiles": 64,
+          "useful_flops": 1106759385088,
+          "topk_candidate_entries": 33792000
+        },
+        {
+          "case_id": "prefill_55d743d9a4f335b3fa86",
+          "tags": [
+            "stress_tile_waste"
+          ],
+          "count": 1,
+          "batch_size": 1,
+          "total_q": 38,
+          "max_final_kv": 92838,
+          "valid_q_tiles": 1,
+          "useful_flops": 902758400,
+          "topk_candidate_entries": 27588
+        },
+        {
+          "case_id": "prefill_98dcf80a19a191274bf1",
+          "tags": [
+            "stress_issued_flops",
+            "stress_max_final_kv",
+            "stress_score_workspace",
+            "stress_topk_candidates"
+          ],
+          "count": 1,
+          "batch_size": 1,
+          "total_q": 16384,
+          "max_final_kv": 255744,
+          "valid_q_tiles": 64,
+          "useful_flops": 1038039908352,
+          "topk_candidate_entries": 31694848
+        },
+        {
+          "case_id": "prefill_590fd5d5f242350d22fc",
+          "tags": [
+            "stress_tile_waste"
+          ],
+          "count": 1,
+          "batch_size": 1,
+          "total_q": 46,
+          "max_final_kv": 47022,
+          "valid_q_tiles": 1,
+          "useful_flops": 553189376,
+          "topk_candidate_entries": 16928
+        },
+        {
+          "case_id": "prefill_ddb38d095d7edfa14ebb",
+          "tags": [
+            "stress_issued_flops",
+            "stress_max_final_kv",
+            "stress_score_workspace",
+            "stress_topk_candidates"
+          ],
+          "count": 1,
+          "batch_size": 1,
+          "total_q": 16384,
+          "max_final_kv": 239360,
+          "valid_q_tiles": 64,
+          "useful_flops": 969320431616,
+          "topk_candidate_entries": 29597696
+        },
+        {
+          "case_id": "prefill_656becdf86a23075fc2b",
+          "tags": [
+            "stress_tile_waste"
+          ],
+          "count": 1,
+          "batch_size": 1,
+          "total_q": 46,
+          "max_final_kv": 136750,
+          "valid_q_tiles": 1,
+          "useful_flops": 1609826304,
+          "topk_candidate_entries": 49174
+        },
+        {
+          "case_id": "prefill_7c9d79516ed4c7fa25a5",
+          "tags": [
+            "stress_issued_flops",
+            "stress_max_final_kv",
+            "stress_score_workspace",
+            "stress_topk_candidates"
+          ],
+          "count": 1,
+          "batch_size": 1,
+          "total_q": 16384,
+          "max_final_kv": 222976,
+          "valid_q_tiles": 64,
+          "useful_flops": 900600954880,
+          "topk_candidate_entries": 27500544
+        },
+        {
+          "case_id": "prefill_09ce2c0df42d3063a153",
+          "tags": [
+            "stress_tile_waste"
+          ],
+          "count": 1,
+          "batch_size": 1,
+          "total_q": 48,
+          "max_final_kv": 78640,
+          "valid_q_tiles": 1,
+          "useful_flops": 965738496,
+          "topk_candidate_entries": 29520
+        },
+        {
+          "case_id": "prefill_a6e28d7ee30539d18755",
+          "tags": [
+            "stress_max_final_kv"
+          ],
+          "count": 1,
+          "batch_size": 1,
+          "total_q": 88,
+          "max_final_kv": 212952,
+          "valid_q_tiles": 1,
+          "useful_flops": 4795400192,
+          "topk_candidate_entries": 146432
+        },
+        {
+          "case_id": "prefill_5f6557fc01e59cbd06f8",
+          "tags": [
+            "stress_issued_flops",
+            "stress_max_final_kv",
+            "stress_score_workspace",
+            "stress_topk_candidates"
+          ],
+          "count": 1,
+          "batch_size": 1,
+          "total_q": 16384,
+          "max_final_kv": 206592,
+          "valid_q_tiles": 64,
+          "useful_flops": 831881478144,
+          "topk_candidate_entries": 25403392
+        },
+        {
+          "case_id": "prefill_0e090eabea0e6b6d546d",
+          "tags": [
+            "stress_tile_waste"
+          ],
+          "count": 1,
+          "batch_size": 1,
+          "total_q": 48,
+          "max_final_kv": 18224,
+          "valid_q_tiles": 1,
+          "useful_flops": 223346688,
+          "topk_candidate_entries": 6864
+        },
+        {
+          "case_id": "prefill_b48134f3d3be9adba765",
+          "tags": [
+            "stress_max_final_kv"
+          ],
+          "count": 1,
+          "batch_size": 1,
+          "total_q": 82,
+          "max_final_kv": 212818,
+          "valid_q_tiles": 1,
+          "useful_flops": 4465754112,
+          "topk_candidate_entries": 136366
+        },
+        {
+          "case_id": "prefill_78afb51387b75be8e5e7",
+          "tags": [
+            "stress_issued_flops",
+            "stress_max_final_kv",
+            "stress_score_workspace",
+            "stress_topk_candidates"
+          ],
+          "count": 1,
+          "batch_size": 1,
+          "total_q": 16384,
+          "max_final_kv": 200576,
+          "valid_q_tiles": 64,
+          "useful_flops": 806648545280,
+          "topk_candidate_entries": 24633344
+        },
+        {
+          "case_id": "prefill_28530d810ece61e296c8",
+          "tags": [
+            "stress_tile_waste"
+          ],
+          "count": 1,
+          "batch_size": 1,
+          "total_q": 48,
+          "max_final_kv": 89136,
+          "valid_q_tiles": 1,
+          "useful_flops": 1094713344,
+          "topk_candidate_entries": 33456
+        },
+        {
+          "case_id": "prefill_8f28c9724497835be59f",
+          "tags": [
+            "stress_max_final_kv"
+          ],
+          "count": 1,
+          "batch_size": 1,
+          "total_q": 2348,
+          "max_final_kv": 212268,
+          "valid_q_tiles": 10,
+          "useful_flops": 126848073728,
+          "topk_candidate_entries": 3873444
+        },
+        {
+          "case_id": "prefill_347aab335f1d6c778d20",
+          "tags": [
+            "stress_issued_flops",
+            "stress_max_final_kv",
+            "stress_score_workspace",
+            "stress_topk_candidates"
+          ],
+          "count": 1,
+          "batch_size": 1,
+          "total_q": 16384,
+          "max_final_kv": 190208,
+          "valid_q_tiles": 64,
+          "useful_flops": 763162001408,
+          "topk_candidate_entries": 23306240
+        },
+        {
+          "case_id": "prefill_5e0aaa9883d9c7ca07bc",
+          "tags": [
+            "stress_tile_waste"
+          ],
+          "count": 1,
+          "batch_size": 1,
+          "total_q": 48,
+          "max_final_kv": 58160,
+          "valid_q_tiles": 1,
+          "useful_flops": 714080256,
+          "topk_candidate_entries": 21840
+        },
+        {
+          "case_id": "prefill_06724a7daefa40f74027",
+          "tags": [
+            "stress_max_final_kv"
+          ],
+          "count": 1,
+          "batch_size": 1,
+          "total_q": 76,
+          "max_final_kv": 211148,
+          "valid_q_tiles": 1,
+          "useful_flops": 4106616832,
+          "topk_candidate_entries": 125400
+        },
+        {
+          "case_id": "prefill_3cfc46fb6fd8ad14f006",
+          "tags": [
+            "stress_tile_waste"
+          ],
+          "count": 1,
+          "batch_size": 1,
+          "total_q": 50,
+          "max_final_kv": 42802,
+          "valid_q_tiles": 1,
+          "useful_flops": 547225600,
+          "topk_candidate_entries": 16750
+        },
+        {
+          "case_id": "prefill_84e1d1c714d2a795c620",
+          "tags": [
+            "stress_max_final_kv"
+          ],
+          "count": 1,
+          "batch_size": 1,
+          "total_q": 1330,
+          "max_final_kv": 210994,
+          "valid_q_tiles": 6,
+          "useful_flops": 71591526400,
+          "topk_candidate_entries": 2186130
+        },
+        {
+          "case_id": "prefill_77f2376fda41506676f1",
+          "tags": [
+            "stress_issued_flops",
+            "stress_score_workspace",
+            "stress_topk_candidates"
+          ],
+          "count": 2,
+          "batch_size": 1,
+          "total_q": 16384,
+          "max_final_kv": 157440,
+          "valid_q_tiles": 64,
+          "useful_flops": 625723047936,
+          "topk_candidate_entries": 19111936
+        },
+        {
+          "case_id": "prefill_57de7fc44088a70e787b",
+          "tags": [
+            "stress_tile_waste"
+          ],
+          "count": 1,
+          "batch_size": 1,
+          "total_q": 50,
+          "max_final_kv": 12466,
+          "valid_q_tiles": 1,
+          "useful_flops": 158924800,
+          "topk_candidate_entries": 4900
+        },
+        {
+          "case_id": "prefill_14ce934c66b06758fb06",
+          "tags": [
+            "stress_max_final_kv"
+          ],
+          "count": 1,
+          "batch_size": 1,
+          "total_q": 980,
+          "max_final_kv": 209748,
+          "valid_q_tiles": 4,
+          "useful_flops": 52483063808,
+          "topk_candidate_entries": 1602636
+        },
+        {
+          "case_id": "prefill_61cd2e0595f7a0888dcd",
+          "tags": [
+            "stress_issued_flops",
+            "stress_score_workspace",
+            "stress_topk_candidates"
+          ],
+          "count": 1,
+          "batch_size": 1,
+          "total_q": 16384,
+          "max_final_kv": 150912,
+          "valid_q_tiles": 64,
+          "useful_flops": 598342631424,
+          "topk_candidate_entries": 18276352
+        },
+        {
+          "case_id": "prefill_ca175de0e9bd394fcf0c",
+          "tags": [
+            "stress_tile_waste"
+          ],
+          "count": 1,
+          "batch_size": 1,
+          "total_q": 50,
+          "max_final_kv": 24626,
+          "valid_q_tiles": 1,
+          "useful_flops": 314572800,
+          "topk_candidate_entries": 9650
+        },
+        {
+          "case_id": "prefill_b7615342cfaac4e4aaaa",
+          "tags": [
+            "stress_max_final_kv"
+          ],
+          "count": 1,
+          "batch_size": 1,
+          "total_q": 140,
+          "max_final_kv": 207116,
+          "valid_q_tiles": 1,
+          "useful_flops": 7418413056,
+          "topk_candidate_entries": 226532
+        },
+        {
+          "case_id": "prefill_09b51381021bed552c87",
+          "tags": [
+            "stress_issued_flops",
+            "stress_score_workspace",
+            "stress_topk_candidates"
+          ],
+          "count": 1,
+          "batch_size": 1,
+          "total_q": 16384,
+          "max_final_kv": 150016,
+          "valid_q_tiles": 64,
+          "useful_flops": 594584535040,
+          "topk_candidate_entries": 18161664
+        },
+        {
+          "case_id": "prefill_d52fac9b3b60cc33f536",
+          "tags": [
+            "stress_tile_waste"
+          ],
+          "count": 1,
+          "batch_size": 1,
+          "total_q": 50,
+          "max_final_kv": 100914,
+          "valid_q_tiles": 1,
+          "useful_flops": 1291059200,
+          "topk_candidate_entries": 39450
+        },
+        {
+          "case_id": "prefill_736a976e52d41e4f4ab3",
+          "tags": [
+            "stress_max_final_kv"
+          ],
+          "count": 1,
+          "batch_size": 1,
+          "total_q": 638,
+          "max_final_kv": 206974,
+          "valid_q_tiles": 3,
+          "useful_flops": 33742127104,
+          "topk_candidate_entries": 1030366
+        },
+        {
+          "case_id": "prefill_5145d38cbfdc73f107ba",
+          "tags": [
+            "stress_issued_flops",
+            "stress_score_workspace",
+            "stress_topk_candidates"
+          ],
+          "count": 2,
+          "batch_size": 1,
+          "total_q": 16384,
+          "max_final_kv": 148608,
+          "valid_q_tiles": 64,
+          "useful_flops": 588678955008,
+          "topk_candidate_entries": 17981440
+        },
+        {
+          "case_id": "prefill_46cd6fa5d0abbbe504f9",
+          "tags": [
+            "stress_tile_waste"
+          ],
+          "count": 1,
+          "batch_size": 1,
+          "total_q": 52,
+          "max_final_kv": 12596,
+          "valid_q_tiles": 1,
+          "useful_flops": 166985728,
+          "topk_candidate_entries": 5148
+        },
+        {
+          "case_id": "prefill_456fbc7ed36d6f8713d5",
+          "tags": [
+            "stress_issued_flops",
+            "stress_score_workspace",
+            "stress_topk_candidates"
+          ],
+          "count": 1,
+          "batch_size": 1,
+          "total_q": 16384,
+          "max_final_kv": 146560,
+          "valid_q_tiles": 64,
+          "useful_flops": 580089020416,
+          "topk_candidate_entries": 17719296
+        },
+        {
+          "case_id": "prefill_4ec0637508e61b526d73",
+          "tags": [
+            "stress_tile_waste"
+          ],
+          "count": 1,
+          "batch_size": 1,
+          "total_q": 52,
+          "max_final_kv": 42164,
+          "valid_q_tiles": 1,
+          "useful_flops": 560594944,
+          "topk_candidate_entries": 17160
+        },
+        {
+          "case_id": "prefill_3090370e776d916f2ef2",
+          "tags": [
+            "stress_max_final_kv"
+          ],
+          "count": 1,
+          "batch_size": 1,
+          "total_q": 96,
+          "max_final_kv": 206304,
+          "valid_q_tiles": 1,
+          "useful_flops": 5067767808,
+          "topk_candidate_entries": 154752
+        },
+        {
+          "case_id": "prefill_2e03e9f59d49056d0081",
+          "tags": [
+            "stress_issued_flops",
+            "stress_score_workspace",
+            "stress_topk_candidates"
+          ],
+          "count": 6,
+          "batch_size": 1,
+          "total_q": 16384,
+          "max_final_kv": 141056,
+          "valid_q_tiles": 64,
+          "useful_flops": 557003571200,
+          "topk_candidate_entries": 17014784
+        },
+        {
+          "case_id": "prefill_60e2701698afd1490412",
+          "tags": [
+            "stress_tile_waste"
+          ],
+          "count": 1,
+          "batch_size": 1,
+          "total_q": 52,
+          "max_final_kv": 135988,
+          "valid_q_tiles": 1,
+          "useful_flops": 1809580032,
+          "topk_candidate_entries": 55276
+        },
+        {
+          "case_id": "prefill_3d9232ea031068896a9c",
+          "tags": [
+            "stress_max_final_kv"
+          ],
+          "count": 1,
+          "batch_size": 1,
+          "total_q": 208,
+          "max_final_kv": 206160,
+          "valid_q_tiles": 1,
+          "useful_flops": 10969153536,
+          "topk_candidate_entries": 334960
+        },
+        {
+          "case_id": "prefill_88ad35a78dc95621db22",
+          "tags": [
+            "stress_issued_flops",
+            "stress_score_workspace",
+            "stress_topk_candidates"
+          ],
+          "count": 1,
+          "batch_size": 1,
+          "total_q": 16384,
+          "max_final_kv": 140928,
+          "valid_q_tiles": 64,
+          "useful_flops": 556466700288,
+          "topk_candidate_entries": 16998400
+        },
+        {
+          "case_id": "prefill_69dd1c1842dde61070e7",
+          "tags": [
+            "stress_tile_waste"
+          ],
+          "count": 1,
+          "batch_size": 1,
+          "total_q": 52,
+          "max_final_kv": 43188,
+          "valid_q_tiles": 1,
+          "useful_flops": 574226432,
+          "topk_candidate_entries": 17576
+        },
+        {
+          "case_id": "prefill_158416d8c882dd1eea64",
+          "tags": [
+            "stress_issued_flops",
+            "stress_score_workspace",
+            "stress_topk_candidates"
+          ],
+          "count": 1,
+          "batch_size": 1,
+          "total_q": 16384,
+          "max_final_kv": 140672,
+          "valid_q_tiles": 64,
+          "useful_flops": 555392958464,
+          "topk_candidate_entries": 16965632
+        },
+        {
+          "case_id": "prefill_7083f09fa18743f089b9",
+          "tags": [
+            "stress_tile_waste"
+          ],
+          "count": 1,
+          "batch_size": 1,
+          "total_q": 52,
+          "max_final_kv": 41524,
+          "valid_q_tiles": 1,
+          "useful_flops": 552075264,
+          "topk_candidate_entries": 16900
+        },
+        {
+          "case_id": "prefill_a4d9d48b023963890c0e",
+          "tags": [
+            "stress_issued_flops",
+            "stress_score_workspace",
+            "stress_topk_candidates"
+          ],
+          "count": 2,
+          "batch_size": 1,
+          "total_q": 16384,
+          "max_final_kv": 138496,
+          "valid_q_tiles": 64,
+          "useful_flops": 546266152960,
+          "topk_candidate_entries": 16687104
+        },
+        {
+          "case_id": "prefill_b7bba72c726fd54cee78",
+          "tags": [
+            "stress_tile_waste"
+          ],
+          "count": 1,
+          "batch_size": 1,
+          "total_q": 52,
+          "max_final_kv": 33716,
+          "valid_q_tiles": 1,
+          "useful_flops": 448135168,
+          "topk_candidate_entries": 13728
+        },
+        {
+          "case_id": "prefill_93a570023e0feda80ffa",
+          "tags": [
+            "stress_max_final_kv"
+          ],
+          "count": 1,
+          "batch_size": 1,
+          "total_q": 520,
+          "max_final_kv": 187016,
+          "valid_q_tiles": 3,
+          "useful_flops": 24852561920,
+          "topk_candidate_entries": 758960
+        },
+        {
+          "case_id": "prefill_4efb8f116d368ebbb05d",
+          "tags": [
+            "stress_issued_flops",
+            "stress_score_workspace",
+            "stress_topk_candidates"
+          ],
+          "count": 1,
+          "batch_size": 1,
+          "total_q": 16384,
+          "max_final_kv": 138112,
+          "valid_q_tiles": 64,
+          "useful_flops": 544655540224,
+          "topk_candidate_entries": 16637952
+        },
+        {
+          "case_id": "prefill_baeb57849d56b3ebd003",
+          "tags": [
+            "stress_tile_waste"
+          ],
+          "count": 1,
+          "batch_size": 1,
+          "total_q": 52,
+          "max_final_kv": 120372,
+          "valid_q_tiles": 1,
+          "useful_flops": 1601699840,
+          "topk_candidate_entries": 48932
+        },
+        {
+          "case_id": "prefill_3557c2ef6b7a52a6129b",
+          "tags": [
+            "stress_max_final_kv"
+          ],
+          "count": 1,
+          "batch_size": 1,
+          "total_q": 132,
+          "max_final_kv": 186756,
+          "valid_q_tiles": 1,
+          "useful_flops": 6306529280,
+          "topk_candidate_entries": 192592
+        },
+        {
+          "case_id": "prefill_1fc4c5bf9534b6c85dd9",
+          "tags": [
+            "stress_issued_flops",
+            "stress_score_workspace",
+            "stress_topk_candidates"
+          ],
+          "count": 1,
+          "batch_size": 1,
+          "total_q": 16384,
+          "max_final_kv": 134016,
+          "valid_q_tiles": 64,
+          "useful_flops": 527475671040,
+          "topk_candidate_entries": 16113664
+        },
+        {
+          "case_id": "prefill_46457826336c7f27f61c",
+          "tags": [
+            "stress_issued_flops",
+            "stress_score_workspace",
+            "stress_topk_candidates"
+          ],
+          "count": 1,
+          "batch_size": 1,
+          "total_q": 12796,
+          "max_final_kv": 168572,
+          "valid_q_tiles": 50,
+          "useful_flops": 531036110848,
+          "topk_candidate_entries": 16218732
+        },
+        {
+          "case_id": "prefill_fa44fc55140d240e4eca",
+          "tags": [
+            "stress_tile_waste"
+          ],
+          "count": 1,
+          "batch_size": 1,
+          "total_q": 52,
+          "max_final_kv": 62132,
+          "valid_q_tiles": 1,
+          "useful_flops": 826408960,
+          "topk_candidate_entries": 25272
+        },
+        {
+          "case_id": "prefill_41a8b782f0b1967819fc",
+          "tags": [
+            "stress_max_final_kv"
+          ],
+          "count": 1,
+          "batch_size": 1,
+          "total_q": 136,
+          "max_final_kv": 186504,
+          "valid_q_tiles": 1,
+          "useful_flops": 6488850432,
+          "topk_candidate_entries": 198160
+        },
+        {
+          "case_id": "prefill_f48c0391ce1b1579e99b",
+          "tags": [
+            "stress_issued_flops",
+            "stress_score_workspace",
+            "stress_topk_candidates"
+          ],
+          "count": 1,
+          "batch_size": 1,
+          "total_q": 16384,
+          "max_final_kv": 133632,
+          "valid_q_tiles": 64,
+          "useful_flops": 525865058304,
+          "topk_candidate_entries": 16064512
+        },
+        {
+          "case_id": "prefill_fc1aa5a44bbf62979ce0",
+          "tags": [
+            "stress_tile_waste"
+          ],
+          "count": 1,
+          "batch_size": 1,
+          "total_q": 52,
+          "max_final_kv": 148404,
+          "valid_q_tiles": 1,
+          "useful_flops": 1974861824,
+          "topk_candidate_entries": 60320
+        },
+        {
+          "case_id": "prefill_5a1810e75a7045fa6d6c",
+          "tags": [
+            "stress_max_final_kv"
+          ],
+          "count": 1,
+          "batch_size": 1,
+          "total_q": 1244,
+          "max_final_kv": 186076,
+          "valid_q_tiles": 5,
+          "useful_flops": 59040464896,
+          "topk_candidate_entries": 1803016
+        },
+        {
+          "case_id": "prefill_10cc3c358e971127088e",
+          "tags": [
+            "stress_issued_flops",
+            "stress_score_workspace",
+            "stress_topk_candidates"
+          ],
+          "count": 3,
+          "batch_size": 1,
+          "total_q": 16384,
+          "max_final_kv": 132224,
+          "valid_q_tiles": 64,
+          "useful_flops": 519959478272,
+          "topk_candidate_entries": 15884288
+        },
+        {
+          "case_id": "prefill_019cbb583d58461fef26",
+          "tags": [
+            "stress_tile_waste"
+          ],
+          "count": 1,
+          "batch_size": 1,
+          "total_q": 54,
+          "max_final_kv": 60214,
+          "valid_q_tiles": 1,
+          "useful_flops": 831651840,
+          "topk_candidate_entries": 25434
+        },
+        {
+          "case_id": "prefill_0cf2658adf4aa18729cc",
+          "tags": [
+            "stress_max_final_kv"
+          ],
+          "count": 1,
+          "batch_size": 1,
+          "total_q": 188,
+          "max_final_kv": 184892,
+          "valid_q_tiles": 1,
+          "useful_flops": 8891400192,
+          "topk_candidate_entries": 271532
+        },
+        {
+          "case_id": "prefill_0a3462799e6211659caa",
+          "tags": [
+            "stress_tile_waste"
+          ],
+          "count": 1,
+          "batch_size": 1,
+          "total_q": 54,
+          "max_final_kv": 40374,
+          "valid_q_tiles": 1,
+          "useful_flops": 557383680,
+          "topk_candidate_entries": 17064
+        },
+        {
+          "case_id": "prefill_890c1ccd04bb2949ec9f",
+          "tags": [
+            "stress_max_final_kv"
+          ],
+          "count": 1,
+          "batch_size": 1,
+          "total_q": 2152,
+          "max_final_kv": 182248,
+          "valid_q_tiles": 9,
+          "useful_flops": 99774889984,
+          "topk_candidate_entries": 3047040
+        },
+        {
+          "case_id": "prefill_8e052e56b0643c8d214e",
+          "tags": [
+            "stress_issued_flops",
+            "stress_score_workspace",
+            "stress_topk_candidates"
+          ],
+          "count": 1,
+          "batch_size": 1,
+          "total_q": 16384,
+          "max_final_kv": 130176,
+          "valid_q_tiles": 64,
+          "useful_flops": 511369543680,
+          "topk_candidate_entries": 15622144
+        },
+        {
+          "case_id": "prefill_31f28988260f9c9af4cf",
+          "tags": [
+            "stress_tile_waste"
+          ],
+          "count": 1,
+          "batch_size": 1,
+          "total_q": 54,
+          "max_final_kv": 55094,
+          "valid_q_tiles": 1,
+          "useful_flops": 760872960,
+          "topk_candidate_entries": 23274
+        },
+        {
+          "case_id": "prefill_6e016b3fdf9ba377ab0b",
+          "tags": [
+            "stress_max_final_kv"
+          ],
+          "count": 1,
+          "batch_size": 1,
+          "total_q": 2026,
+          "max_final_kv": 180842,
+          "valid_q_tiles": 8,
+          "useful_flops": 93236494336,
+          "topk_candidate_entries": 2847378
+        },
+        {
+          "case_id": "prefill_c0ac63021a9076d1d34b",
+          "tags": [
+            "stress_issued_flops",
+            "stress_score_workspace",
+            "stress_topk_candidates"
+          ],
+          "count": 1,
+          "batch_size": 1,
+          "total_q": 16384,
+          "max_final_kv": 129536,
+          "valid_q_tiles": 64,
+          "useful_flops": 508685189120,
+          "topk_candidate_entries": 15540224
+        },
+        {
+          "case_id": "prefill_657aaf10796fb4a88bca",
+          "tags": [
+            "stress_tile_waste"
+          ],
+          "count": 1,
+          "batch_size": 1,
+          "total_q": 54,
+          "max_final_kv": 81206,
+          "valid_q_tiles": 1,
+          "useful_flops": 1121845248,
+          "topk_candidate_entries": 34290
+        },
+        {
+          "case_id": "prefill_8bb60129bded01bd4e4f",
+          "tags": [
+            "stress_max_final_kv"
+          ],
+          "count": 1,
+          "batch_size": 1,
+          "total_q": 3490,
+          "max_final_kv": 180514,
+          "valid_q_tiles": 14,
+          "useful_flops": 159662604288,
+          "topk_candidate_entries": 4876006
+        },
+        {
+          "case_id": "prefill_a5a3d07f620039973051",
+          "tags": [
+            "stress_issued_flops",
+            "stress_score_workspace",
+            "stress_topk_candidates"
+          ],
+          "count": 1,
+          "batch_size": 1,
+          "total_q": 16384,
+          "max_final_kv": 129024,
+          "valid_q_tiles": 64,
+          "useful_flops": 506537705472,
+          "topk_candidate_entries": 15474688
+        },
+        {
+          "case_id": "prefill_da1a33d089e95515f351",
+          "tags": [
+            "stress_tile_waste"
+          ],
+          "count": 1,
+          "batch_size": 1,
+          "total_q": 54,
+          "max_final_kv": 56374,
+          "valid_q_tiles": 1,
+          "useful_flops": 778567680,
+          "topk_candidate_entries": 23814
+        },
+        {
+          "case_id": "prefill_3fb9a350ba402b2f1de9",
+          "tags": [
+            "stress_max_final_kv"
+          ],
+          "count": 1,
+          "batch_size": 1,
+          "total_q": 108,
+          "max_final_kv": 178540,
+          "valid_q_tiles": 1,
+          "useful_flops": 4933287936,
+          "topk_candidate_entries": 150660
+        },
+        {
+          "case_id": "prefill_4c1fc3f884b0626c7394",
+          "tags": [
+            "stress_issued_flops",
+            "stress_score_workspace",
+            "stress_topk_candidates"
+          ],
+          "count": 1,
+          "batch_size": 1,
+          "total_q": 16384,
+          "max_final_kv": 127488,
+          "valid_q_tiles": 64,
+          "useful_flops": 500095254528,
+          "topk_candidate_entries": 15278080
+        },
+        {
+          "case_id": "prefill_e64d22d1a6ee2b6880e6",
+          "tags": [
+            "stress_tile_waste"
+          ],
+          "count": 1,
+          "batch_size": 1,
+          "total_q": 54,
+          "max_final_kv": 32054,
+          "valid_q_tiles": 1,
+          "useful_flops": 442368000,
+          "topk_candidate_entries": 13554
+        },
+        {
+          "case_id": "prefill_2e05201e1e61ca7a8688",
+          "tags": [
+            "stress_max_final_kv"
+          ],
+          "count": 1,
+          "batch_size": 1,
+          "total_q": 580,
+          "max_final_kv": 177348,
+          "valid_q_tiles": 3,
+          "useful_flops": 26280591360,
+          "topk_candidate_entries": 802600
+        },
+        {
+          "case_id": "prefill_d2ed7f82ba1eaedec7c4",
+          "tags": [
+            "stress_issued_flops",
+            "stress_score_workspace",
+            "stress_topk_candidates"
+          ],
+          "count": 1,
+          "batch_size": 1,
+          "total_q": 16384,
+          "max_final_kv": 126848,
+          "valid_q_tiles": 64,
+          "useful_flops": 497410899968,
+          "topk_candidate_entries": 15196160
+        },
+        {
+          "case_id": "prefill_e8507014b5f98d21e372",
+          "tags": [
+            "stress_tile_waste"
+          ],
+          "count": 1,
+          "batch_size": 1,
+          "total_q": 54,
+          "max_final_kv": 121398,
+          "valid_q_tiles": 1,
+          "useful_flops": 1677459456,
+          "topk_candidate_entries": 51246
+        }
+      ]
+    }
+  }
 }

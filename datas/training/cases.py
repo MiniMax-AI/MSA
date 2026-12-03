@@ -34,6 +34,7 @@ class SparseSpec:
 
 
 MSA_V1_SPEC = SparseSpec("msa_v1", 128, 16, 4, False)
+MSA_V2_SPEC = SparseSpec("msa_v2", 16, 128, 1, True)
 
 
 @dataclass(frozen=True)
@@ -519,7 +520,7 @@ def make_rank_case(
 def iter_rank_cases(
     name: str = DEFAULT_SCENARIO,
     *,
-    sparse_spec: SparseSpec = MSA_V1_SPEC,
+    sparse_spec: SparseSpec = MSA_V2_SPEC,
     allow_synthetic: bool = False,
 ) -> Iterator[CpRankCase]:
     scenario = _scenario(name, allow_synthetic=allow_synthetic)
@@ -733,10 +734,49 @@ def make_torch_metadata(
     }
 
 
-def make_torch_topk(case: CpRankCase, *, device: object = "cuda"):
+def make_torch_topk(
+    case: CpRankCase, *, device: object = "cuda", seed: int = 0
+):
     import torch
 
     spec = case.sparse_spec
+    if spec.name == MSA_V2_SPEC.name:
+        import numpy as np
+
+        topk_cpu = np.full(
+            (spec.index_heads, case.total_q, spec.topk_capacity),
+            -1,
+            dtype=np.int32,
+        )
+        topk_length_cpu = np.zeros(
+            (spec.index_heads, case.total_q), dtype=np.int32
+        )
+        rng = np.random.default_rng(1000003 * case.case_id + case.rank + seed)
+        for fragment_id, fragment in enumerate(case.fragments):
+            q_begin = case.cu_seqlens_q[fragment_id]
+            q_end = case.cu_seqlens_q[fragment_id + 1]
+            for q_global in range(q_begin, q_end):
+                visible = fragment.local_begin + q_global - q_begin + 1
+                visible_blocks = (visible + spec.block_size - 1) // spec.block_size
+                if visible_blocks <= 0:
+                    continue
+                length = min(visible_blocks, spec.topk_capacity)
+                local_block = visible_blocks - 1
+                history_count = length - 1
+                if history_count:
+                    topk_cpu[:, q_global, :history_count] = rng.choice(
+                        local_block,
+                        size=history_count,
+                        replace=False,
+                        shuffle=True,
+                    )
+                topk_cpu[:, q_global, history_count] = local_block
+                topk_length_cpu[:, q_global] = length
+        return (
+            torch.from_numpy(topk_cpu).to(device=device),
+            torch.from_numpy(topk_length_cpu).to(device=device),
+        )
+
     topk = torch.full(
         (spec.index_heads, case.total_q, spec.topk_capacity),
         -1,
@@ -789,6 +829,7 @@ __all__ = [
     "DEFAULT_SCENARIO",
     "EXPECTED_REAL_CALLS",
     "MSA_V1_SPEC",
+    "MSA_V2_SPEC",
     "OFFICIAL_SCENARIOS",
     "SCENARIOS",
     "SYNTHETIC_SCENARIOS",

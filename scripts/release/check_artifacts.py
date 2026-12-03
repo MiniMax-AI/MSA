@@ -31,14 +31,22 @@ def check_archives(dist: Path) -> dict:
         if metadata["Name"] != "minimax-msa":
             raise ValueError("Unexpected distribution name")
         version = str(Version(metadata["Version"]))
+        provenance_path = "inference/_vendor/cutlass/provenance.json"
         required = [
             "msa_v1/__init__.py",
+            "msa_v2/__init__.py",
             "inference/__init__.py",
             "inference/_vendor/cutlass/include/cutlass/cutlass.h",
             "inference/_vendor/cutlass/include/cute/tensor.hpp",
             "inference/_vendor/cutlass/LICENSE.txt",
-            "inference/_vendor/cutlass/provenance.json",
+            provenance_path,
             "inference/msa_v1/attention/prefill/q8kv4/csrc/templates/prefill_attention_inst.cu.jinja",
+            "inference/msa_v2/attention/interface.py",
+            "inference/msa_v2/indexer/interface.py",
+            "inference/high_tps/msa_v1/csrc/attention/b13_16/api/attention_api.cpp",
+            "inference/high_tps/msa_v2/tp16/head_draft_q1/csrc/src/head_kernel.cu",
+            "ops/gemm/csrc/src/bf16_gemm.cu",
+            "ops/__init__.py",
         ]
         for name in required:
             if name not in names:
@@ -46,17 +54,15 @@ def check_archives(dist: Path) -> dict:
         for name in names:
             parts = Path(name).parts
             if any(
-                p in {"agent", ".git", "__pycache__", "tests", "benchmarks", "msa_v2", "high_tps"}
+                p in {"agent", ".git", "__pycache__", "tests", "benchmarks"}
                 for p in parts
             ):
                 raise ValueError(f"Unexpected wheel content: {name}")
             if Path(name).suffix in {".pyc", ".so", ".o", ".cubin", ".ptx", ".log"}:
                 raise ValueError(f"Unexpected generated/binary content: {name}")
-        provenance = json.loads(archive.read("inference/_vendor/cutlass/provenance.json"))
+        provenance = json.loads(archive.read(provenance_path))
     with tarfile.open(sources[0]) as archive:
         names = archive.getnames()
-        if any({"msa_v2", "high_tps"}.intersection(Path(name).parts) for name in names):
-            raise ValueError("sdist exceeds the public MSA v1 scope")
         root = names[0].split("/")[0]
         for relative in (
             "setup.py",

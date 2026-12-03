@@ -8,6 +8,7 @@ import subprocess
 from pathlib import Path
 
 import msa_v1
+import ops
 try:
     import tomllib
 except ImportError:
@@ -16,6 +17,9 @@ except ImportError:
 REPO_ROOT = Path(__file__).resolve().parents[1]
 TRAINING_ROOT = REPO_ROOT / "training"
 INFERENCE_ROOT = REPO_ROOT / "inference"
+TRAINING_PACKAGES = tuple(
+    path for path in sorted(TRAINING_ROOT.iterdir()) if (path / "__init__.py").is_file()
+)
 MSA_V1_INFERENCE_ROOT = INFERENCE_ROOT / "msa_v1"
 MSA_V1_OPERATOR_ROOTS = (
     MSA_V1_INFERENCE_ROOT / "attention/decode/bf16",
@@ -47,6 +51,8 @@ def test_training_source_root_preserves_public_package_names() -> None:
     assert not (TRAINING_ROOT / "__init__.py").exists()
     assert msa_v1.__name__ == "msa_v1"
     assert Path(msa_v1.__file__).parent == TRAINING_ROOT / "msa_v1"
+    assert ops.__name__ == "ops"
+    assert Path(ops.__file__).parent == TRAINING_ROOT / "ops"
 
     config = tomllib.loads((REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     package_find = config["tool"]["setuptools"]["packages"]["find"]
@@ -63,7 +69,7 @@ def test_local_inference_dumps_are_excluded_from_package_data() -> None:
 
 
 def test_production_packages_exclude_test_and_benchmark_trees() -> None:
-    roots = (*TRAINING_ROOT.glob("msa_*"), INFERENCE_ROOT)
+    roots = (*TRAINING_PACKAGES, INFERENCE_ROOT)
     for root in roots:
         forbidden = [
             path
@@ -80,7 +86,7 @@ def test_training_and_inference_packages_do_not_cross_import() -> None:
         if "inference" in _import_roots(path):
             violations.append(f"{path.relative_to(REPO_ROOT)} imports inference")
     for path in INFERENCE_ROOT.rglob("*.py"):
-        forbidden = _import_roots(path).intersection({"training", *(p.name for p in TRAINING_ROOT.glob("msa_*"))})
+        forbidden = _import_roots(path).intersection({"training", *(p.name for p in TRAINING_PACKAGES)})
         if forbidden:
             violations.append(
                 f"{path.relative_to(REPO_ROOT)} imports {', '.join(sorted(forbidden))}"
@@ -194,6 +200,31 @@ def test_msa_v1_inference_layout_is_canonical() -> None:
         if path.is_file()
     }
     assert {path for path in (root / "csrc").rglob("*") if path.is_file()} <= packaged
+
+
+def test_msa_v2_inference_layout_is_canonical() -> None:
+    """Operator -> KV format -> GQA ratio; shared helpers in ``common``; no TP-named
+    packages and no alias modules."""
+    root = INFERENCE_ROOT / "msa_v2"
+    packages = {path.parent.relative_to(root).as_posix() for path in root.rglob("*.py")}
+    assert not [p for p in packages if re.search(r"(?:^|[/_])tp\d+(?:/|$)", p)]
+    assert not [p for p in packages if "_common" in p.split("/")]
+    assert {
+        "attention/q8kv8/gqa128",
+        "attention/q8kv4/gqa128",
+        "indexer/q8kv4",
+        "indexer/q4kv4",
+    } <= packages
+    aliases = []
+    for path in root.rglob("*.py"):
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if (
+                isinstance(node, ast.Assign)
+                and isinstance(node.targets[0], ast.Subscript)
+                and ast.unparse(node.targets[0].value) == "sys.modules"
+            ):
+                aliases.append(path.relative_to(root).as_posix())
+    assert not aliases
 
 
 def test_msa_v1_legacy_inference_packages_are_absent() -> None:

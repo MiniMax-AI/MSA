@@ -13,7 +13,7 @@ from pathlib import Path
 import torch
 from torch.utils import cpp_extension
 
-from inference.msa_v1._build_utils import compiler_fingerprint, cuda_home
+from inference.msa_v1._build_utils import compiler_fingerprint, cuda_home, require_cuda_version
 
 _LOGGER = logging.getLogger(__name__)
 _ROOT = Path(__file__).resolve().parent
@@ -41,6 +41,7 @@ def _source_digest() -> str:
 def load_extension():
     """Build and load the internal TopK extension once per process."""
 
+    require_cuda_version(component="MSA v1 indexer TopK")
     selected_cuda_home = cuda_home()
     build_root = (
         Path(

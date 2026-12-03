@@ -15,6 +15,26 @@ wrapper when only dtype, quantization, or backend scheduling changes; do not
 create a duplicate public API for the same operation. Backend kernel ABI does
 not need to copy FlashInfer mechanically. Document unavoidable differences.
 
+The FlashInfer alignment, `plan()` / `run()`, metadata, output/workspace, and
+migration rules apply to every package under `inference/`. The MSA v1
+acceptance and case sections and the Q8KV4 paged prefill, Q8KV4 paged decode
+attention, and decode indexer contracts apply to `inference/msa_v1` only.
+
+- `inference/msa_v2`: the public contracts and numerics of attention and the
+  indexer are defined by `inference/msa_v2/attention/README.md` and
+  `inference/msa_v2/indexer/README.md`; correctness validation is described in
+  the READMEs of `tests/inference/msa_v2/attention/` and
+  `tests/inference/msa_v2/indexer/`.
+- `inference/high_tps`: model-level decode paths for specific models and
+  parallel topologies (see `inference/high_tps/README.md`). Each module's README
+  defines its contract, and `inference/high_tps/msa_v2/E2E_DEFINITIONS.md`
+  defines the math of an msa_v2 decode step; validation is described in the
+  READMEs of `tests/inference/high_tps/msa_v1/` and
+  `tests/inference/high_tps/msa_v2/`. The existing exceptions of the
+  multi-request decode stack of `inference/high_tps/msa_v2/tp8` are listed under
+  "Development conventions" in
+  `inference/high_tps/msa_v2/tp8/ia_moe_q8_tp7_batch/csrc/README.md`.
+
 ## `plan()` and `run()`
 
 - Use a two-stage lifecycle when request structure or scheduling can be reused

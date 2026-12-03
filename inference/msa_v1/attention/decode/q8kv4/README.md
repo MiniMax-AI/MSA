@@ -87,7 +87,7 @@ and `seq_lens` use `torch.int32`; Q and output require 16-byte aligned addresses
   reduction kernel is added.
 - Processes may share `TORCH_EXTENSIONS_DIR` on a filesystem supporting POSIX file locks.
   Each process uses its own wrapper; cold builds serialize publication of the same artifact.
-- SM100/SM103 require CUDA Toolkit 12.9 or newer; SM107 requires CUDA Toolkit 13.5 or newer.
+- SM100/SM103 require CUDA Toolkit 13.4 or newer; SM107 requires CUDA Toolkit 13.5 or newer.
   Toolchains that support QMUL4 use it automatically; otherwise the exact FP16 dequantization
   fallback is selected. Callers do not choose the backend.
 

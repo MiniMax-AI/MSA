@@ -75,10 +75,7 @@ def _build_lock(cache_dir: Path):
 
 @lru_cache(maxsize=1)
 def _cuda_version() -> tuple[int, int]:
-    return require_cuda_version(
-        (12, 9),
-        component="Q8KV4 decode attention",
-    )
+    return require_cuda_version(component="Q8KV4 decode attention")
 
 
 @cache

@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "dataset": "synthetic-v1",
+  "init_blocks": 1,
+  "local_blocks": 9,
+  "suites": {
+    "smoke": ["decode-text-b8", "decode-text-b64", "decode-text-b128", "decode-text-b256", "decode-multimodal-b32", "extend-text-q16384-s128k", "extend-text-q16384-s512k", "extend-text-q4096-s32k", "extend-multimodal-b32x256"],
+    "full": ["decode-text-b8", "decode-text-b32", "decode-text-b64", "decode-text-b128", "decode-text-b256", "extend-text-q16384-s128k", "extend-text-q16384-s256k", "extend-text-q16384-s512k", "extend-text-q4096-s32k", "extend-text-q4096-s128k", "extend-text-q4096-s512k", "extend-text-b8x1024", "extend-text-b32x256", "decode-multimodal-b8", "decode-multimodal-b32", "decode-multimodal-b64", "decode-multimodal-b128", "decode-multimodal-b256", "extend-multimodal-q16384-s128k", "extend-multimodal-q16384-s256k", "extend-multimodal-q16384-s384k", "extend-multimodal-q4096-s32k", "extend-multimodal-q4096-s128k", "extend-multimodal-q4096-s384k", "extend-multimodal-b8x1024", "extend-multimodal-b32x256"]
+  },
+  "cases": [
+    {"case_id": "decode-text-b8", "workload": "decode", "modality": "text", "seed": 100, "batch_size": 8, "query_length": 8, "kv_range": [1024, 262144]},
+    {"case_id": "decode-text-b32", "workload": "decode", "modality": "text", "seed": 101, "batch_size": 32, "query_length": 8, "kv_range": [1024, 524288]},
+    {"case_id": "decode-text-b64", "workload": "decode", "modality": "text", "seed": 102, "batch_size": 64, "query_length": 8, "kv_range": [1024, 524288]},
+    {"case_id": "decode-text-b128", "workload": "decode", "modality": "text", "seed": 103, "batch_size": 128, "query_length": 8, "kv_range": [1024, 524288]},
+    {"case_id": "decode-text-b256", "workload": "decode", "modality": "text", "seed": 104, "batch_size": 256, "query_length": 8, "kv_range": [1024, 524288]},
+    {"case_id": "extend-text-q16384-s128k", "workload": "extend", "modality": "text", "seed": 105, "batch_size": 1, "query_length": 16384, "kv_range": [131072, 131072]},
+    {"case_id": "extend-text-q16384-s256k", "workload": "extend", "modality": "text", "seed": 106, "batch_size": 1, "query_length": 16384, "kv_range": [262144, 262144]},
+    {"case_id": "extend-text-q16384-s512k", "workload": "extend", "modality": "text", "seed": 107, "batch_size": 1, "query_length": 16384, "kv_range": [524288, 524288]},
+    {"case_id": "extend-text-q4096-s32k", "workload": "extend", "modality": "text", "seed": 108, "batch_size": 1, "query_length": 4096, "kv_range": [32768, 32768]},
+    {"case_id": "extend-text-q4096-s128k", "workload": "extend", "modality": "text", "seed": 109, "batch_size": 1, "query_length": 4096, "kv_range": [131072, 131072]},
+    {"case_id": "extend-text-q4096-s512k", "workload": "extend", "modality": "text", "seed": 110, "batch_size": 1, "query_length": 4096, "kv_range": [524288, 524288]},
+    {"case_id": "extend-text-b8x1024", "workload": "extend", "modality": "text", "seed": 111, "batch_size": 8, "query_length": 1024, "kv_range": [1024, 524288]},
+    {"case_id": "extend-text-b32x256", "workload": "extend", "modality": "text", "seed": 112, "batch_size": 32, "query_length": 256, "kv_range": [256, 524288]},
+    {"case_id": "decode-multimodal-b8", "workload": "decode", "modality": "multimodal", "seed": 113, "batch_size": 8, "query_length": 8, "kv_range": [1024, 262144]},
+    {"case_id": "decode-multimodal-b32", "workload": "decode", "modality": "multimodal", "seed": 114, "batch_size": 32, "query_length": 8, "kv_range": [1024, 262144]},
+    {"case_id": "decode-multimodal-b64", "workload": "decode", "modality": "multimodal", "seed": 115, "batch_size": 64, "query_length": 8, "kv_range": [1024, 393216]},
+    {"case_id": "decode-multimodal-b128", "workload": "decode", "modality": "multimodal", "seed": 116, "batch_size": 128, "query_length": 8, "kv_range": [1024, 393216]},
+    {"case_id": "decode-multimodal-b256", "workload": "decode", "modality": "multimodal", "seed": 117, "batch_size": 256, "query_length": 8, "kv_range": [1024, 393216]},
+    {"case_id": "extend-multimodal-q16384-s128k", "workload": "extend", "modality": "multimodal", "seed": 118, "batch_size": 1, "query_length": 16384, "kv_range": [131072, 131072]},
+    {"case_id": "extend-multimodal-q16384-s256k", "workload": "extend", "modality": "multimodal", "seed": 119, "batch_size": 1, "query_length": 16384, "kv_range": [262144, 262144]},
+    {"case_id": "extend-multimodal-q16384-s384k", "workload": "extend", "modality": "multimodal", "seed": 120, "batch_size": 1, "query_length": 16384, "kv_range": [393216, 393216]},
+    {"case_id": "extend-multimodal-q4096-s32k", "workload": "extend", "modality": "multimodal", "seed": 121, "batch_size": 1, "query_length": 4096, "kv_range": [32768, 32768]},
+    {"case_id": "extend-multimodal-q4096-s128k", "workload": "extend", "modality": "multimodal", "seed": 122, "batch_size": 1, "query_length": 4096, "kv_range": [131072, 131072]},
+    {"case_id": "extend-multimodal-q4096-s384k", "workload": "extend", "modality": "multimodal", "seed": 123, "batch_size": 1, "query_length": 4096, "kv_range": [393216, 393216]},
+    {"case_id": "extend-multimodal-b8x1024", "workload": "extend", "modality": "multimodal", "seed": 124, "batch_size": 8, "query_length": 1024, "kv_range": [1024, 262144]},
+    {"case_id": "extend-multimodal-b32x256", "workload": "extend", "modality": "multimodal", "seed": 125, "batch_size": 32, "query_length": 256, "kv_range": [256, 262144]}
+  ]
+}

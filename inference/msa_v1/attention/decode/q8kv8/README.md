@@ -54,12 +54,12 @@ capture, and use preallocated outputs during capture.
 
 - GQA=8/16 is supported on B200/SM100 and B300/SM103; `q_len_per_req=8` means one main token plus seven MTP tokens.
 - FlashInfer paths require `seq_lens[b] >= q_len_per_req` and unique historical TopK pages preceding the local page.
-- FlashInfer `plan()` validates GPU metadata and may synchronize with the host. Re-plan after metadata contents change and recapture existing Graphs.
+- FlashInfer `plan()` builds the block tables on the GPU and reads no device data back to the host; metadata that breaks the contract gives undefined results. Set `MSA_V1_DEBUG_VALIDATE=1` to check the metadata in `plan()` and the K/V page coverage in `run()`; the checks synchronize with the host, are skipped during Graph capture, and the variable is read once at import (earlier versions always ran the checks in `plan()`; callers that rely on the errors set it). Re-plan after metadata contents change and recapture existing Graphs.
 - Warm up `run()` before the first capture and preallocate `out` during capture. Concurrent streams/Graphs use separate wrappers.
 - Q, K/V, and output must have 16-byte aligned addresses and reside on the same GPU.
 - `Hq/Hkv` supports 8 or 16 through FlashInfer; the default remains `64/4`. Only the final K/V dimension must be contiguous, with matching K/V strides.
 
-Install the optional dependency from the repository root while retaining CuTe DSL 4.5.2:
+Install the optional dependency from the repository root with CuTe DSL >=4.5.2 (4.8.1 recommended):
 
 ```bash
 python -m pip install -e '.[flashinfer]'
@@ -75,7 +75,6 @@ Run from the repository root. Tests cover `32/4` and `64/4`; benchmarks select c
 ```bash
 python -m pytest tests/inference/msa_v1/attention/decode/q8kv8 -q -s --msa-inference-suite=smoke
 python -m pytest tests/inference/msa_v1/attention/decode/q8kv8 -q -s --msa-inference-suite=full
-python -m pytest tests/inference/dequant/nvfp4_to_fp8/test_sparse_flashinfer.py -q -s
 python -m benchmarks.inference.msa_v1.attention.decode.q8kv8.benchmark --suite full --num-q-heads 32 --num-kv-heads 4
 ```
 

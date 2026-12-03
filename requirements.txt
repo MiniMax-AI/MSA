@@ -1,3 +1,4 @@
+# MSA v2 additionally requires nvidia-cutlass-dsl[cu13]>=4.8.1 (pip install .[msa-v2]).
 nvidia-cutlass-dsl[cu13]>=4.5.2
 torch
 cuda-python>=13

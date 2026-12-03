@@ -80,7 +80,7 @@ wrapper 的 scale buffer 在 `plan()` 时清零。若传入独立的 `out_scale`
   legacy multi-split 路径，MXFP8 模式会明确拒绝，不会增加辅助 reduction kernel。
 - 多个进程可以共享 `TORCH_EXTENSIONS_DIR`，缓存所在文件系统须支持 POSIX 文件锁。
   每个进程使用独立的 wrapper；冷编译会串行发布同一编译产物。
-- SM100/SM103 最低支持 CUDA Toolkit 12.9；SM107 要求 CUDA Toolkit 13.5 或更新版本。
+- SM100/SM103 最低支持 CUDA Toolkit 13.4；SM107 要求 CUDA Toolkit 13.5 或更新版本。
   支持 QMUL4 的工具链会自动使用该路径，否则自动使用精确的 FP16 dequant fallback；
   调用方不需要选择后端。
 
