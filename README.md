@@ -6,7 +6,8 @@
 [![Stack: CuTe-DSL + Cuda](https://img.shields.io/badge/stack-CuTe--DSL%20%2B%20Cuda-purple.svg)](#stacks)
 
 > [!IMPORTANT]
-> **MSA v2 kernels are now available for training and inference on NVIDIA Blackwell GPUs.**
+> **Community contributors maintain `nv_dev` independently of MiniMax.**
+> The branch provides MSA v2 kernels for training and inference on NVIDIA Blackwell GPUs.
 > See the [`nv_dev` branch](https://github.com/MiniMax-AI/MSA/tree/nv_dev#msa-v2)
 > and the [MSA v2 paper (PDF)](docs/MiniMax_Sparse_Attention_v2.pdf).
 
