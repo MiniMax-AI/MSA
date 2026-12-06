@@ -7,7 +7,7 @@
 
 > [!IMPORTANT]
 > **Community contributors maintain `nv_dev` independently of MiniMax.**
-> The branch provides MSA v2 kernels for training and inference on NVIDIA Blackwell GPUs.
+> The branch provides MSA v2 kernels for training and inference on NVIDIA GPUs.
 > See the [`nv_dev` branch](https://github.com/MiniMax-AI/MSA/tree/nv_dev#msa-v2)
 > and the [MSA v2 paper (PDF)](docs/MiniMax_Sparse_Attention_v2.pdf).
 
