@@ -18,7 +18,7 @@ share one Python package:
 ![MSA architecture](docs/architecture.png)
 
 > Algorithm reference: [MiniMax Sparse Attention paper](docs/MiniMaxSparseAttention.pdf).
-> [MiniMax Sparse Attention v2 paper (PDF)](docs/MiniMax_Sparse_Attention_v2.pdf).
+> [MiniMax Sparse Attention v2 paper](docs/MiniMax_Sparse_Attention_v2.pdf).
 
 | Stack | Path | What it gives you |
 |---|---|---|
