@@ -1,15 +1,31 @@
-# MiniMax Sparse Attention (MSA)
+# MiniMax Sparse Attention
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Python](https://img.shields.io/badge/python-≥3.10-blue.svg)](pyproject.toml)
 [![GPU](https://img.shields.io/badge/NVIDIA-SM100-76b900.svg)](#requirements)
 [![Stack: CuTe-DSL + Cuda](https://img.shields.io/badge/stack-CuTe--DSL%20%2B%20Cuda-purple.svg)](#stacks)
 
+## MSA2 (News)
+
+![Sparse attention kernel throughput relative to MSA for BF16 training and FP8 inference](docs/msa2-vs-msa.png)
+
+*Kernel throughput in TFLOP/s relative to MSA (1×). Each method uses its model's
+attention head configuration (Figure 13 of the MSA2 paper).*
+
+**MiniMax Sparse Attention 2 (MSA2)** is the block-sparse attention architecture
+used in MiniMax-M4 for long-context training and inference. It shares a single
+key-value vector per token across query heads, enabling 16-token blocks. Its
+multi-head indexer compresses index keys with learned softmax pooling and ranks
+blocks by their maximum logit. A two-layer lookahead overlaps block scoring
+and key-value prefetching with computation in earlier layers.
+[Read the MSA2 paper (PDF)](docs/MiniMax_Sparse_Attention_v2.pdf).
+
 > [!IMPORTANT]
 > **Community contributors maintain `nv_dev` independently of MiniMax.**
-> The branch provides MSA v2 kernels for training and inference on NVIDIA GPUs.
-> See the [`nv_dev` branch](https://github.com/MiniMax-AI/MSA/tree/nv_dev#msa-v2)
-> and the [MSA v2 paper (PDF)](docs/MiniMax_Sparse_Attention_v2.pdf).
+> The branch provides MSA2 kernels for training and inference on NVIDIA GPUs.
+> See the [kernel documentation on `nv_dev`](https://github.com/MiniMax-AI/MSA/tree/nv_dev#msa-v2).
+
+## MSA
 
 **MSA** (`fmha_sm100`) ships dense FlashAttention and sparse top-k attention
 kernels for **NVIDIA SM100**. Two JIT-compiled stacks
@@ -18,7 +34,6 @@ share one Python package:
 ![MSA architecture](docs/architecture.png)
 
 > Algorithm reference: [MiniMax Sparse Attention paper](docs/MiniMaxSparseAttention.pdf).
-> [MiniMax Sparse Attention v2 paper](docs/MiniMax_Sparse_Attention_v2.pdf).
 
 | Stack | Path | What it gives you |
 |---|---|---|
@@ -30,7 +45,7 @@ share one Python package:
 > See [LICENSE](LICENSE) and [NOTICE](NOTICE). Bundled / derived third-party
 > code retains its own license — see [Third-party licenses](#third-party-licenses).
 
-## Requirements
+### Requirements
 
 - **GPU**: NVIDIA SM100.
 - **Toolchain**: CUDA Toolkit with `nvcc` on `PATH` (or `CUDA_HOME` / `CUDA_PATH` set).
@@ -45,7 +60,7 @@ nvidia-smi --query-gpu=compute_cap --format=csv | grep "10.0"  # confirm SM100
 python -c "import sys; print(sys.version_info[:2])"              # ≥ (3, 10)
 ```
 
-## Using with the `kernels` library
+### Using with the `kernels` library
 
 To quickly get started using MSA kernels, you can use the [`kernels` library](https://github.com/huggingface/kernels):
 
@@ -61,7 +76,7 @@ sparse_atten_func(...)
 
 Check out the kernel on the Hugging Face Hub [here](https://huggingface.co/kernels/kernels-staging/msa).
 
-## Install
+### Install
 
 ```bash
 # --recursive pulls the NVIDIA CUTLASS submodule (python/fmha_sm100/cutlass/),
@@ -79,7 +94,7 @@ This pulls in the CuTe-DSL stack via `nvidia-cutlass-dsl` and `quack-kernels`;
 the csrc kernels are JIT-compiled at first import from sources shipped inside
 the package.
 
-## Verify
+### Verify
 
 Run a small CUDA smoke test. **The first run JIT-compiles `sparse_topk_select`,
 which takes 30 s – a few minutes on a cold nvcc cache** — this is normal, not
@@ -89,7 +104,7 @@ a hang. Subsequent runs hit the JIT cache and finish in seconds.
 python tests/smoke/test_sparse_topk_forced.py
 ```
 
-## Usage
+### Usage
 
 ```python
 import torch
@@ -136,7 +151,7 @@ the paged FP8 decode wrapper, see the **CuTe-DSL deep dive**:
 
 - [`python/fmha_sm100/cute/README.md`](python/fmha_sm100/cute/README.md)
 
-## Test
+### Test
 
 ```bash
 # Fast smoke tests.
@@ -155,7 +170,7 @@ cd python/fmha_sm100/cute
 python -m pytest test_sparse_atten.py -q
 ```
 
-## Benchmark
+### Benchmark
 
 `benchmarks/bench_sparse_attention_ops.py` covers dense prefill, paged
 prefill, sparse prefill, dense decode, paged decode, sparse decode, in
@@ -175,7 +190,7 @@ Common invocations (output is TSV):
 | Quick CI smoke | `python benchmarks/bench_sparse_attention_ops.py --dtype fp8 --sections prefill,decode,sparse_decode --seqs 8192,16384 --tp 1,4 --decode-k 8192,131072 --decode-b 32 --dry-run-ms 50 --repeat-ms 200 -o /tmp/msa_smoke.tsv` |
 | Output-mode checks (dense/paged) | `--output_mode maxscore` or `--output_mode full` |
 
-## Layout
+### Layout
 
 ```
 python/fmha_sm100/                  Python package
@@ -194,7 +209,7 @@ scripts/                            Warmup + cache-management helpers
 benchmarks/                         bench_sparse_attention_ops.py
 ```
 
-## Stacks
+### Stacks
 
 - **csrc JIT** — dense FlashAttention, page KV, and `sparse_topk_select`
   indexer. Compiled at runtime from `csrc/*.cu.jinja` plus
@@ -241,7 +256,7 @@ consult its metadata (`pip show <pkg>`) for the authoritative text.
 
 If MSA helps your research, please cite it. (BibTeX entry coming once the
 companion paper / technical report has a stable identifier — placeholder.)
-The algorithmic references are the [MSA v2 paper](docs/MiniMax_Sparse_Attention_v2.pdf)
+The algorithmic references are the [MSA2 paper](docs/MiniMax_Sparse_Attention_v2.pdf)
 and the [original MSA paper](docs/MiniMaxSparseAttention.pdf).
 
 ```bibtex
