@@ -5,7 +5,7 @@
 [![GPU](https://img.shields.io/badge/NVIDIA-SM100-76b900.svg)](#requirements)
 [![Stack: CuTe-DSL + Cuda](https://img.shields.io/badge/stack-CuTe--DSL%20%2B%20Cuda-purple.svg)](#stacks)
 
-## MSA2 (News)
+## MSA2
 
 ![MSA2 architecture with two-layer lookahead, max-based block scoring, and shared-KV sparse attention](docs/msa2-architecture.png)
 
