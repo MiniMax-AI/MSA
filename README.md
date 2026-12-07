@@ -7,6 +7,8 @@
 
 ## MSA2 (News)
 
+![MSA2 architecture with two-layer lookahead, max-based block scoring, and shared-KV sparse attention](docs/msa2-architecture.png)
+
 ![Sparse attention kernel throughput relative to MSA for BF16 training and FP8 inference](docs/msa2-vs-msa.png)
 
 *Kernel throughput in TFLOP/s relative to MSA (1×). Each method uses its model's
