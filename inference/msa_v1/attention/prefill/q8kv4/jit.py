@@ -102,7 +102,9 @@ class JitSpec:
 
     @property
     def uri(self) -> str:
-        return f"{self.variant_name}_{self.target_arch}_{_source_digest()}"
+        # The default build keeps its name; other ratios get their own module.
+        ratio = "" if self.q_heads_per_kv == 16 else f"_h{self.q_heads_per_kv}"
+        return f"{self.variant_name}{ratio}_{self.target_arch}_{_source_digest()}"
 
     def build_and_load(self):
 
@@ -136,6 +138,7 @@ class JitSpec:
             _cutlass_root() / "include",
             _cutlass_root() / "tools/util/include",
         ]
+        ratio_define = f"-DMSA_PREFILL_Q_HEADS_PER_KV={self.q_heads_per_kv}"
         started_at = time.time()
         previous_cuda_home = cpp_extension.CUDA_HOME
         previous_arch_list = os.environ.get("TORCH_CUDA_ARCH_LIST")
@@ -146,8 +149,9 @@ class JitSpec:
                 name=module_name,
                 sources=[str(path) for path in sources],
                 extra_include_paths=[str(path) for path in include_paths],
-                extra_cflags=["-O3", "-DNDEBUG", "-std=c++20"],
+                extra_cflags=["-O3", "-DNDEBUG", "-std=c++20", ratio_define],
                 extra_cuda_cflags=[
+                    ratio_define,
                     "-O3",
                     "-DNDEBUG",
                     "-lineinfo",
@@ -186,14 +190,16 @@ def gen_jit_spec(device=None) -> JitSpec:
 
 
 @cache
-def _load_extension_for_arch(arch: str):
-    return JitSpec(target_arch=arch).build_and_load()
+def _load_extension_for_arch(arch: str, q_heads_per_kv: int = 16):
+    return JitSpec(target_arch=arch, q_heads_per_kv=q_heads_per_kv).build_and_load()
 
 
-def load_extension(device=None):
-    """Build and load one extension for the selected tensor architecture."""
+def load_extension(device=None, q_heads_per_kv: int = 16):
+    """Build and load one extension for the selected tensor architecture and GQA ratio."""
 
-    return _load_extension_for_arch(_target_arch(device))
+    if q_heads_per_kv == 16:
+        return _load_extension_for_arch(_target_arch(device))
+    return _load_extension_for_arch(_target_arch(device), q_heads_per_kv)
 
 
 __all__ = ["JitSpec", "gen_jit_spec", "load_extension"]

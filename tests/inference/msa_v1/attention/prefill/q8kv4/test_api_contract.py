@@ -213,6 +213,13 @@ def test_jit_spec_contains_only_compile_time_configuration() -> None:
     assert spec.topk == 16
 
 
+def test_wrapper_rejects_unsupported_q_heads_per_kv() -> None:
+    assert BatchPrefillWithPagedKVCacheWrapper()._q_heads_per_kv == 16
+    assert BatchPrefillWithPagedKVCacheWrapper(q_heads_per_kv=8)._q_heads_per_kv == 8
+    with pytest.raises(ValueError, match="q_heads_per_kv"):
+        BatchPrefillWithPagedKVCacheWrapper(q_heads_per_kv=4)
+
+
 def test_runtime_heads_and_shapes_reuse_extension() -> None:
     device = torch.device("cuda")
     extension = jit.load_extension(device)

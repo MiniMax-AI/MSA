@@ -15,7 +15,7 @@ from inference.msa_v1.attention.prefill._common.metadata import (
 from inference.msa_v1.attention.prefill.q8kv4.jit import load_extension
 
 _HEAD_DIM = 128
-_Q_HEADS_PER_KV = 16
+_Q_HEADS_PER_KV = (16, 8)
 _PAGE_SIZE = 128
 _TOPK = 16
 
@@ -51,7 +51,10 @@ class _PlanState:
 class BatchPrefillWithPagedKVCacheWrapper:
     """Stateful Q8KV4 sparse-prefill wrapper with reusable scheduling state."""
 
-    def __init__(self) -> None:
+    def __init__(self, q_heads_per_kv: int = 16) -> None:
+        if q_heads_per_kv not in _Q_HEADS_PER_KV:
+            raise ValueError(f"q_heads_per_kv must be one of {_Q_HEADS_PER_KV}")
+        self._q_heads_per_kv = int(q_heads_per_kv)
         self._plan_state: _PlanState | None = None
 
     def plan(
@@ -92,11 +95,12 @@ class BatchPrefillWithPagedKVCacheWrapper:
             total_rows=total_rows,
             max_seqlen_q=max_seqlen_q,
             max_seqlen_k=max_seqlen_k,
+            qhead_per_kv=self._q_heads_per_kv,
             fragment_indices=None,
             prepare_kl_schedule=False,
         )
         total_q = int(topk_indices.shape[1])
-        num_q_heads = int(topk_indices.shape[0]) * _Q_HEADS_PER_KV
+        num_q_heads = int(topk_indices.shape[0]) * self._q_heads_per_kv
         options = {"device": topk_indices.device}
         scale = 1.0 / math.sqrt(_HEAD_DIM) if sm_scale is None else float(sm_scale)
         if not math.isfinite(scale) or scale <= 0.0:
@@ -154,7 +158,7 @@ class BatchPrefillWithPagedKVCacheWrapper:
         if q.dtype != torch.float8_e4m3fn:
             raise TypeError("q must be torch.float8_e4m3fn")
         num_q_heads = state.out.shape[1]
-        num_kv_heads = num_q_heads // _Q_HEADS_PER_KV
+        num_kv_heads = num_q_heads // self._q_heads_per_kv
         if q.shape != state.out.shape:
             raise ValueError(f"q must have shape {tuple(state.out.shape)}")
         for name, tensor in (("k_cache", k_cache), ("v_cache", v_cache)):
@@ -205,7 +209,7 @@ class BatchPrefillWithPagedKVCacheWrapper:
         ):
             raise RuntimeError("prepare() returned an incomplete forward schedule")
 
-        load_extension(q.device).run(
+        load_extension(q.device, self._q_heads_per_kv).run(
             q,
             k_cache,
             v_cache,

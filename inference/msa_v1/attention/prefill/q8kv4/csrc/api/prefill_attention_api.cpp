@@ -13,7 +13,10 @@
 namespace minimax::msa_v1::attention::prefill::q8kv4 {
 namespace {
 
-constexpr int kQHeadsPerKv = 16;
+#ifndef MSA_PREFILL_Q_HEADS_PER_KV
+#define MSA_PREFILL_Q_HEADS_PER_KV 16
+#endif
+constexpr int kQHeadsPerKv = MSA_PREFILL_Q_HEADS_PER_KV;
 constexpr int kHeadDim = 128;
 constexpr int kPageSize = 128;
 constexpr int kTopK = 16;
@@ -121,7 +124,7 @@ void prefill_run(torch::Tensor q, torch::Tensor packed_k, torch::Tensor packed_v
               "packed_k must have shape [pages, num_kv_heads, 128, 64]");
   int const num_kv_heads = checked_int_dimension(packed_k.size(1), "num_kv_heads");
   TORCH_CHECK(num_q_heads == static_cast<int64_t>(num_kv_heads) * kQHeadsPerKv,
-              "Q8KV4 prefill requires exactly 16 Q heads per KV head");
+              "Q8KV4 prefill requires exactly ", kQHeadsPerKv, " Q heads per KV head");
   TORCH_CHECK(packed_v.sizes() == packed_k.sizes(),
               "packed_v must have the same shape as packed_k");
   TORCH_CHECK(k_scale.dim() == 4 && k_scale.size(0) == packed_k.size(0) &&

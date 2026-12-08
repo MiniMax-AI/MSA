@@ -40,7 +40,8 @@ out, lse = wrapper.run(
 
 ## 数据契约
 
-- `q`：`[total_q, Hq, 128]`，E4M3；`Hq = 16 * Hkv`。
+- `q`：`[total_q, Hq, 128]`，E4M3；默认 `Hq = 16 * Hkv`，以 `q_heads_per_kv=8` 构造的 wrapper 为
+  `Hq = 8 * Hkv`。
 - `packed_k_cache` / `packed_v_cache`：`[physical_pages, Hkv, 128, 64]`，packed E2M1。
 - `k_scale` / `v_scale`：`[physical_pages, Hkv, 128, 8]`，E4M3，线性非 swizzle 布局。
 - `topk_indices`：`[Hkv, total_q, 16]`，logical page ID。有效项位于前缀，无效后缀为
@@ -53,6 +54,8 @@ out, lse = wrapper.run(
 
 - 仅支持 paged KV 和 causal attention；chunk prefill 使用 bottom-right causal 对齐。
 - head 数由 TopK 的首维确定，支持 64/4 和 16/1 本地 query/KV heads，无需复制 heads。
+- `BatchPrefillWithPagedKVCacheWrapper(q_heads_per_kv=8)` 选择按每个 KV head 对应 8 个 query head
+  构建的 kernel（例如本地 32/4 或 8/1 heads）。每个比例是独立的 extension，首次使用时编译；默认值为 16。
 - `cu_seqlens_k` 是 KV 长度的唯一来源。请求 `b` 的第 `q_idx` 个 query 位于
   `kv_len[b] - q_len[b] + q_idx`。
 - `topk_indices`、`page_table` 和累积长度不变时，同一个 plan 可供所有层使用；其中任一变化时重新调用 `plan()`。

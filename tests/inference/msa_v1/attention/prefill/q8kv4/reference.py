@@ -97,6 +97,7 @@ def paged_sparse_attention_reference(
     )
     token_in_page = torch.arange(PAGE_SIZE, device=q.device)
     query_chunk = 8
+    q_heads_per_kv = q.shape[1] // packed_k.shape[1]
 
     q_batch_offset = 0
     for batch, (q_len, k_len) in enumerate(zip(q_lens, k_lens)):
@@ -109,8 +110,8 @@ def paged_sparse_attention_reference(
                 device=q.device,
             )
             for kv_head in range(packed_k.shape[1]):
-                head_begin = kv_head * Q_HEADS_PER_KV
-                head_end = head_begin + Q_HEADS_PER_KV
+                head_begin = kv_head * q_heads_per_kv
+                head_end = head_begin + q_heads_per_kv
                 logical_pages = topk_indices[kv_head, q_slice].to(torch.int64)
                 valid_pages = logical_pages >= 0
                 logical_pages_safe = logical_pages.clamp_min(0)

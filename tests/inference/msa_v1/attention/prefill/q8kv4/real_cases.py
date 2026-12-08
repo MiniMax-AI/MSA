@@ -82,6 +82,7 @@ def make_real_prefill_attention_inputs(
     *,
     device: torch.device,
     num_kv_heads: int = KV_HEADS,
+    q_heads_per_kv: int = Q_HEADS // KV_HEADS,
 ) -> RealPrefillAttentionInputs:
     """Materialize one recorded shape using deterministic Q8KV4 payloads."""
 
@@ -93,7 +94,7 @@ def make_real_prefill_attention_inputs(
         device=device,
     )
     q = _make_finite_e4m3(
-        (case.total_q, num_kv_heads * 16, HEAD_DIM),
+        (case.total_q, num_kv_heads * q_heads_per_kv, HEAD_DIM),
         generator=generator,
         device=device,
     )

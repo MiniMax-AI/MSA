@@ -10,7 +10,13 @@ namespace minimax::msa_v1::attention::prefill::q8kv4::detail {
 using Element = cutlass::float_e4m3_t;
 using Accumulator = float;
 
-inline constexpr int kQHeadsPerKv = 16;
+// Q heads per KV head, fixed per build: 16 by default, 8 with
+// -DMSA_PREFILL_Q_HEADS_PER_KV=8 (a rank holding half of each KV head's group).
+#ifndef MSA_PREFILL_Q_HEADS_PER_KV
+#define MSA_PREFILL_Q_HEADS_PER_KV 16
+#endif
+inline constexpr int kQHeadsPerKv = MSA_PREFILL_Q_HEADS_PER_KV;
+static_assert(kQHeadsPerKv == 16 || kQHeadsPerKv == 8);
 inline constexpr int kHeadDim = 128;
 inline constexpr int kPageSize = 128;
 inline constexpr int kQueriesPerGroup = 128 / kQHeadsPerKv;
