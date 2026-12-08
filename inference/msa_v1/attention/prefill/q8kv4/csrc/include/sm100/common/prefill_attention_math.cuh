@@ -277,8 +277,7 @@ CUTLASS_DEVICE void
 store_partial_output_pass(TiledMmaPV tiled_mma_pv, OutputTensor tO, CoordinateTensor cO,
                           cutlass::bfloat16_t *o_partial_ptr, int total_q, int num_q_heads,
                           int head_kv, int q_count, int q_batch_offset, int group, int group_thread,
-                          int output_token_base, int output_qsplit0, int output_qsplit1,
-                          float const *row_sum) {
+                          int output_token_base, int const *output_qsplit, float const *row_sum) {
   auto thr_mma = tiled_mma_pv.get_slice(0);
   Tensor tOcO = thr_mma.partition_C(cO);
   constexpr int kColumnPassSize = 64;
@@ -320,7 +319,7 @@ store_partial_output_pass(TiledMmaPV tiled_mma_pv, OutputTensor tO, CoordinateTe
       int const token = row / kQHeadsPerKv;
       int const qi = group * kQueriesPerGroup + token;
       if (qi < q_count) {
-        int const packed_qsplit = token == output_token_base ? output_qsplit0 : output_qsplit1;
+        int const packed_qsplit = output_qsplit[token - output_token_base];
         int const q_idx = decode_q_idx(packed_qsplit);
         int const split = decode_split_idx(packed_qsplit);
         int const q_abs = q_batch_offset + q_idx;
@@ -362,29 +361,29 @@ store_partial_output(TiledMmaPV tiled_mma_pv, OutputTensor tO, CoordinateTensor 
                      int q_batch_offset, int group, int group_thread, int const *qsplit_indices,
                      float const *row_sum, float const *row_max) {
   int const lane = group_thread & 31;
-  int const output_token_base = (group_thread / 32) * 2;
-  int output_qsplit0 = 0;
-  int output_qsplit1 = 0;
-  if (lane == 0) {
-    output_qsplit0 = qsplit_indices[output_token_base];
-    output_qsplit1 = qsplit_indices[output_token_base + 1];
+  // A warp's 32 output rows span 32 / kQHeadsPerKv tokens.
+  constexpr int kTokensPerWarp = 32 / kQHeadsPerKv;
+  int const output_token_base = (group_thread / 32) * kTokensPerWarp;
+  int output_qsplit[kTokensPerWarp];
+  CUTLASS_PRAGMA_UNROLL
+  for (int token = 0; token < kTokensPerWarp; ++token) {
+    int const packed = lane == 0 ? qsplit_indices[output_token_base + token] : 0;
+    output_qsplit[token] = __shfl_sync(0xffffffffu, packed, 0);
   }
-  output_qsplit0 = __shfl_sync(0xffffffffu, output_qsplit0, 0);
-  output_qsplit1 = __shfl_sync(0xffffffffu, output_qsplit1, 0);
 
   store_partial_output_pass<0>(tiled_mma_pv, tO, cO, o_partial_ptr, total_q, num_q_heads, head_kv,
                                q_count, q_batch_offset, group, group_thread, output_token_base,
-                               output_qsplit0, output_qsplit1, row_sum);
+                               output_qsplit, row_sum);
   store_partial_output_pass<1>(tiled_mma_pv, tO, cO, o_partial_ptr, total_q, num_q_heads, head_kv,
                                q_count, q_batch_offset, group, group_thread, output_token_base,
-                               output_qsplit0, output_qsplit1, row_sum);
+                               output_qsplit, row_sum);
   cutlass::arch::fence_view_async_tmem_load();
 
   int const row = group_thread;
   int const token = row / kQHeadsPerKv;
   int const qi = group * kQueriesPerGroup + token;
   if (qi < q_count) {
-    int const packed_qsplit = token == output_token_base ? output_qsplit0 : output_qsplit1;
+    int const packed_qsplit = output_qsplit[token - output_token_base];
     int const q_idx = decode_q_idx(packed_qsplit);
     int const split = decode_split_idx(packed_qsplit);
     int const q_abs = q_batch_offset + q_idx;

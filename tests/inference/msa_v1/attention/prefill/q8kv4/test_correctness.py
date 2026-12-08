@@ -48,16 +48,19 @@ def _make_topk(
     return topk
 
 
+@pytest.mark.parametrize("q_heads_per_kv", (16, 8), ids=("ratio16", "ratio8"))
 @pytest.mark.parametrize("num_kv_heads", (4, 1), ids=("heads4", "heads1"))
-def test_paged_chunk_prefill_matches_reference(num_kv_heads: int) -> None:
-    """Cover both head counts with varlen, partial, and unordered history pages."""
+def test_paged_chunk_prefill_matches_reference(
+    num_kv_heads: int, q_heads_per_kv: int
+) -> None:
+    """Cover head counts and ratios with varlen, partial, and unordered history pages."""
 
     device = torch.device("cuda")
     generator = torch.Generator(device=device).manual_seed(20260829)
     q_lens = (8, 9)
     k_lens = (131, 260)
     total_q = sum(q_lens)
-    num_q_heads = num_kv_heads * 16
+    num_q_heads = num_kv_heads * q_heads_per_kv
     physical_pages = 7
 
     q = (
@@ -119,7 +122,7 @@ def test_paged_chunk_prefill_matches_reference(num_kv_heads: int) -> None:
         device=device,
     )
 
-    wrapper = BatchPrefillWithPagedKVCacheWrapper()
+    wrapper = BatchPrefillWithPagedKVCacheWrapper(q_heads_per_kv=q_heads_per_kv)
     wrapper.plan(
         topk,
         cu_seqlens_q,

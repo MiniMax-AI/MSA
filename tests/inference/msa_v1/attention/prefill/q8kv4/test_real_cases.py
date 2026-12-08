@@ -38,12 +38,17 @@ def _require_sm100_or_sm103() -> torch.device:
     return device
 
 
-def _run_case(case, device: torch.device, num_kv_heads: int) -> None:
+def _run_case(
+    case, device: torch.device, num_kv_heads: int, q_heads_per_kv: int
+) -> None:
     inputs = make_real_prefill_attention_inputs(
-        case, device=device, num_kv_heads=num_kv_heads
+        case,
+        device=device,
+        num_kv_heads=num_kv_heads,
+        q_heads_per_kv=q_heads_per_kv,
     )
     assert_attention_topk_contract(case, inputs.topk_indices)
-    wrapper = BatchPrefillWithPagedKVCacheWrapper()
+    wrapper = BatchPrefillWithPagedKVCacheWrapper(q_heads_per_kv=q_heads_per_kv)
     wrapper.plan(
         inputs.topk_indices,
         inputs.cu_seqlens_q,
@@ -120,9 +125,12 @@ def _run_case(case, device: torch.device, num_kv_heads: int) -> None:
 
 @pytest.mark.parametrize("case", _CASES, ids=lambda case: case.case_id)
 @pytest.mark.parametrize("num_kv_heads", (4, 1), ids=("heads4", "heads1"))
-def test_real_varlen_attention_cases(case, num_kv_heads: int) -> None:
-    """Check every selected real shape as an independently timed test case."""
+@pytest.mark.parametrize("q_heads_per_kv", (16, 8), ids=("ratio16", "ratio8"))
+def test_real_varlen_attention_cases(
+    case, num_kv_heads: int, q_heads_per_kv: int
+) -> None:
+    """Check every selected real shape and ratio as an independently timed test case."""
 
     device = _require_sm100_or_sm103()
-    _run_case(case, device, num_kv_heads)
+    _run_case(case, device, num_kv_heads, q_heads_per_kv)
     torch.cuda.empty_cache()

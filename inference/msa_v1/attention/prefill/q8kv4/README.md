@@ -41,7 +41,8 @@ Callers may pass preallocated `out` and `lse` tensors to `run()`.
 
 ## Data contract
 
-- `q`: `[total_q, Hq, 128]`, E4M3; `Hq = 16 * Hkv`.
+- `q`: `[total_q, Hq, 128]`, E4M3; `Hq = 16 * Hkv` by default, or `Hq = 8 * Hkv` for a wrapper
+  constructed with `q_heads_per_kv=8`.
 - `packed_k_cache` / `packed_v_cache`: `[physical_pages, Hkv, 128, 64]`, packed E2M1.
 - `k_scale` / `v_scale`: `[physical_pages, Hkv, 128, 8]`, E4M3 in a linear, non-swizzled
   layout.
@@ -58,6 +59,9 @@ Callers may pass preallocated `out` and `lse` tensors to `run()`.
   alignment.
 - Head counts are inferred from TopK's leading dimension. Local 64/4 and 16/1
   heads are supported without head replication.
+- `BatchPrefillWithPagedKVCacheWrapper(q_heads_per_kv=8)` selects a kernel built for 8 query heads
+  per KV head (for example local 32/4 or 8/1 heads). Each ratio is a separate extension, compiled on
+  first use; the default is 16.
 - `cu_seqlens_k` is the only source of KV lengths. Query `q_idx` of request `b` sits at
   `kv_len[b] - q_len[b] + q_idx`.
 - One plan serves every layer while `topk_indices`, `page_table` and the cumulative lengths
