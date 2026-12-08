@@ -201,11 +201,15 @@ def assert_plan_metadata(plan, func, positions):
         visible |= (keys[None, :] >= func[0, 0, interval, :q_len, None]) & (
             keys[None, :] < func[0, 0, interval + 1, :q_len, None]
         )
-    num_tiles = (k_len + 127) // 128
-    padded = torch.nn.functional.pad(visible, (0, num_tiles * 128 - k_len))
-    blocks = padded.view(q_len, num_tiles, 8, 16).any(-1)
-    weights = 1 << torch.arange(8, device=func.device)
-    masks = (blocks * weights).sum(-1).int()
+    # Compact-KI plans schedule 512-token tiles (128 centers, 32 blocks).
+    k_tile = 512 if plan.compressed_ki else 128
+    tile_blocks = k_tile // 16
+    num_tiles = (k_len + k_tile - 1) // k_tile
+    padded = torch.nn.functional.pad(visible, (0, num_tiles * k_tile - k_len))
+    blocks = padded.view(q_len, num_tiles, tile_blocks, 16).any(-1)
+    weights = 1 << torch.arange(tile_blocks, device=func.device, dtype=torch.int64)
+    masks = (blocks * weights).sum(-1)
+    masks = ((masks + (1 << 31)) % (1 << 32) - (1 << 31)).int()
     torch.testing.assert_close(plan.block_masks, masks, atol=0, rtol=0)
     torch.testing.assert_close(
         plan.visible_counts, visible.sum(-1).int(), atol=0, rtol=0
@@ -233,7 +237,7 @@ def assert_plan_metadata(plan, func, positions):
         torch.testing.assert_close(plan.slot_bases, expected_bases, atol=0, rtol=0)
     else:
         assert plan.slot_bases is None
-    tile_visible = padded.view(q_len, num_tiles, 128)
+    tile_visible = padded.view(q_len, num_tiles, k_tile)
     expected_indices = torch.zeros_like(plan.tile_indices)
     expected_counts = torch.zeros_like(plan.tile_counts)
     for cluster in range(plan.tile_indices.shape[0]):
@@ -278,7 +282,8 @@ def assert_plan_metadata(plan, func, positions):
 )
 @pytest.mark.parametrize("fp16", [False, True])
 @pytest.mark.parametrize("deterministic", [False, True])
-def test_tree_forward(q_len, k_len, branch, explicit, fp16, deterministic):
+@pytest.mark.parametrize("compressed_ki", [False, True], ids=["token-ki", "compact-ki"])
+def test_tree_forward(q_len, k_len, branch, explicit, fp16, deterministic, compressed_ki):
     torch.manual_seed(31)
     func, positions = make_func(q_len, k_len, branch=branch, explicit=explicit)
     if not branch and explicit:
@@ -286,15 +291,24 @@ def test_tree_forward(q_len, k_len, branch, explicit, fp16, deterministic):
         positions.fill_(2047)
         func[0, 0, 0, :q_len] = positions + 1
     plan = indexer_tree.compile_plan(
-        func, q_len, k_len, positions if explicit else None
+        func,
+        q_len,
+        k_len,
+        positions if explicit else None,
+        compressed_ki=compressed_ki,
     )
     assert_plan_metadata(plan, func, positions)
     qi = torch.randn(q_len, 16, 128, dtype=torch.bfloat16, device="cuda")
     ki = torch.randn(k_len, 1, 128, dtype=torch.bfloat16, device="cuda")
+    ki_input = ki
+    if compressed_ki:
+        # Center c stands for tokens [4c, 4c + 4); the reference sees the copies.
+        ki_input = ki[::4].contiguous()
+        ki = ki_input.repeat_interleave(4, dim=0)[:k_len].contiguous()
     workspace = indexer_tree.allocate_workspace(plan, use_fp16_score=fp16)
     actual = timed_forward(
         qi,
-        ki,
+        ki_input,
         plan,
         workspace=workspace,
         deterministic=deterministic,
@@ -332,7 +346,7 @@ def test_tree_forward(q_len, k_len, branch, explicit, fp16, deterministic):
         for _ in range(3):
             result = timed_forward(
                 qi,
-                ki,
+                ki_input,
                 plan,
                 workspace=workspace,
                 deterministic=True,
@@ -349,7 +363,7 @@ def test_tree_rebase_ties_and_cache(q_len, branch, fp16, windows):
     torch.manual_seed(17)
     k_len = 2304
     func, positions = make_func(q_len, k_len, branch=branch)
-    plan = indexer_tree.compile_plan(func, q_len, k_len)
+    plan = indexer_tree.compile_plan(func, q_len, k_len, compressed_ki=False)
     qi = torch.zeros(q_len, 16, 128, dtype=torch.bfloat16, device="cuda")
     ki = torch.randn(k_len, 1, 128, dtype=torch.bfloat16, device="cuda")
     # Exact zero scores avoid rounding differences between full/masked tiles.
@@ -376,7 +390,7 @@ def test_tree_rebase_ties_and_cache(q_len, branch, fp16, windows):
     keys_before = set(_COMPILE_CACHE)
     # Change metadata values and all runtime extents without changing codegen.
     other_func, other_positions = make_func(17, 4096, branch=branch)
-    other_plan = indexer_tree.compile_plan(other_func, 17, 4096)
+    other_plan = indexer_tree.compile_plan(other_func, 17, 4096, compressed_ki=False)
     other = timed_forward(
         torch.zeros(17, 16, 128, device="cuda", dtype=torch.bfloat16),
         torch.randn(4096, 1, 128, device="cuda", dtype=torch.bfloat16),
@@ -409,7 +423,7 @@ def test_tree_sink_and_local_window(branch, fp16, deterministic):
     else:
         func[0, 0, 0, 0] = positions[0] + 1
         visible_ids = torch.arange(168, device="cuda")
-    plan = indexer_tree.compile_plan(func, q_len, k_len, positions)
+    plan = indexer_tree.compile_plan(func, q_len, k_len, positions, compressed_ki=False)
     qi = torch.zeros(q_len, 16, 128, dtype=torch.bfloat16, device="cuda")
     qi[:, :, 0] = 1
     ki = torch.zeros(k_len, 1, 128, dtype=torch.bfloat16, device="cuda")
@@ -476,7 +490,7 @@ def test_tree_ignore_local_block_with_empty_nonlocal(branch, fp16):
     if branch:
         func[0, 0, 1, :q_len] = start
     func[0, 0, -1, :q_len] = positions + 1
-    plan = indexer_tree.compile_plan(func, q_len, k_len, positions)
+    plan = indexer_tree.compile_plan(func, q_len, k_len, positions, compressed_ki=False)
     qi = torch.randn(q_len, 16, 128, device="cuda", dtype=torch.bfloat16)
     ki = torch.randn(k_len, 1, 128, device="cuda", dtype=torch.bfloat16)
     bases = torch.full((q_len,), start // 16, device="cuda", dtype=torch.int32)
@@ -585,7 +599,7 @@ def test_tree_plan_rejects_invalid_intervals(n_func):
 def test_tree_rejects_invalid_forward_metadata():
     q_len, k_len = 17, 257
     func, _ = make_func(q_len, k_len)
-    plan = indexer_tree.compile_plan(func, q_len, k_len)
+    plan = indexer_tree.compile_plan(func, q_len, k_len, compressed_ki=False)
     qi = torch.randn(q_len, 16, 128, device="cuda", dtype=torch.bfloat16)
     ki = torch.randn(k_len, 1, 128, device="cuda", dtype=torch.bfloat16)
     for options in ({"deterministic": 1}, {"use_fp16_score": 1}):
@@ -620,6 +634,15 @@ def test_tree_rejects_invalid_forward_metadata():
     ):
         with pytest.raises(error, match="block_bases"):
             timed_forward(qi, ki, plan, block_bases=bases)
+    # A compact-KI plan takes one center per four tokens, not token KI.
+    with pytest.raises(TypeError, match="compressed_ki"):
+        indexer_tree.compile_plan(func, q_len, k_len, compressed_ki=1)
+    compact_plan = indexer_tree.compile_plan(func, q_len, k_len)
+    assert compact_plan.compressed_ki is True
+    with pytest.raises(ValueError, match="ki must be contiguous with shape"):
+        timed_forward(qi, ki, compact_plan)
+    with pytest.raises(ValueError, match="ki must be contiguous with shape"):
+        timed_forward(qi, ki[: (k_len + 3) // 4], plan)
 
 
 @pytest.mark.parametrize("deterministic", [False, True])
@@ -632,7 +655,7 @@ def test_tree_attention_and_kl_integration(deterministic, branch, ignore_local_b
     torch.manual_seed(41)
     q_len, k_len = 17, 2304
     func, positions = make_func(q_len, k_len, branch=branch)
-    plan = indexer_tree.compile_plan(func, q_len, k_len)
+    plan = indexer_tree.compile_plan(func, q_len, k_len, compressed_ki=False)
     qi = torch.randn(q_len, 16, 128, dtype=torch.bfloat16, device="cuda")
     # Compressed index K is constant within each 4-token centroid window.
     ki = (
@@ -796,7 +819,7 @@ def test_tree_nonzero_rebase_and_leading_empty(q_len, k_len, deterministic, fp16
     func = torch.zeros((1, 1, 3, q_len + 256), device="cuda", dtype=torch.int32)
     func[0, 0, 1, :q_len] = token_bases
     func[0, 0, 2, :q_len] = positions + 1
-    plan = indexer_tree.compile_plan(func, q_len, k_len, positions)
+    plan = indexer_tree.compile_plan(func, q_len, k_len, positions, compressed_ki=False)
     qi = torch.randn(q_len, 16, 128, device="cuda", dtype=torch.bfloat16)
     ki = torch.randn(k_len, 1, 128, device="cuda", dtype=torch.bfloat16)
     absolute = timed_forward(
@@ -877,7 +900,7 @@ def test_tree_odd_tile_count_and_empty_prefix(q_len, fp16):
     func = torch.zeros((1, 1, 3, q_len + 256), device="cuda", dtype=torch.int32)
     positions = torch.arange(q_len, device="cuda", dtype=torch.int32)
     func[0, 0, 2, :q_len] = positions + 1
-    plan = indexer_tree.compile_plan(func, q_len, k_len)
+    plan = indexer_tree.compile_plan(func, q_len, k_len, compressed_ki=False)
     qi = torch.randn(q_len, 16, 128, device="cuda", dtype=torch.bfloat16)
     ki = torch.randn(k_len, 1, 128, device="cuda", dtype=torch.bfloat16)
     actual = timed_forward(qi, ki, plan, use_fp16_score=fp16)
@@ -897,7 +920,7 @@ def test_tree_odd_tile_count_and_empty_prefix(q_len, fp16):
 
     if q_len == 4096:
         prefix_func, _ = make_func(q_len, k_len)
-        prefix_plan = indexer_tree.compile_plan(prefix_func, q_len, k_len)
+        prefix_plan = indexer_tree.compile_plan(prefix_func, q_len, k_len, compressed_ki=False)
         prefix = timed_forward(qi, ki, prefix_plan, use_fp16_score=fp16)
         prefix_reference = reference(
             qi,
@@ -930,7 +953,7 @@ def test_tree_workspace_stream_graph_and_lifetime(monkeypatch, guard_compiled_ru
     )
     torch.manual_seed(53)
     func, positions = make_func(33, 512, branch=True)
-    plan = indexer_tree.compile_plan(func, 33, 512)
+    plan = indexer_tree.compile_plan(func, 33, 512, compressed_ki=False)
     qi = torch.randn(33, 16, 128, device="cuda", dtype=torch.bfloat16)
     ki = torch.randn(512, 1, 128, device="cuda", dtype=torch.bfloat16)
     other_qi = qi.neg()
@@ -995,7 +1018,7 @@ def test_tree_branched_workspace_scales_with_visible_blocks(fp16):
     func[0, 0, 0, :q_len] = 1024
     func[0, 0, 1, :q_len] = branch_begin
     func[0, 0, 2, :q_len] = positions + 1
-    plan = indexer_tree.compile_plan(func, q_len, k_len)
+    plan = indexer_tree.compile_plan(func, q_len, k_len, compressed_ki=False)
     assert_plan_metadata(plan, func, positions)
     max_blocks = int(plan.candidate_counts.max())
     stride = (max_blocks + 31) // 32 * 32
@@ -1068,7 +1091,7 @@ def test_tree_asymmetric_workspace_scales_with_sum_of_visible_blocks(branch, fp1
     else:
         func[0, 0, 0, :q_len] = positions + 1
 
-    plan = indexer_tree.compile_plan(func, q_len, k_len, positions)
+    plan = indexer_tree.compile_plan(func, q_len, k_len, positions, compressed_ki=False)
     assert_plan_metadata(plan, func, positions)
     max_stride = (int(plan.candidate_counts.max()) + 31) // 32 * 32
     rectangular_capacity = q_len * max_stride
@@ -1082,7 +1105,7 @@ def test_tree_asymmetric_workspace_scales_with_sum_of_visible_blocks(branch, fp1
     ki = torch.randn(k_len, 1, 128, device="cuda", dtype=torch.bfloat16)
     # Warm compile cache first so peak memory reflects runtime allocation only.
     warm_func, _ = make_func(17, 512, branch=branch)
-    warm_plan = indexer_tree.compile_plan(warm_func, 17, 512)
+    warm_plan = indexer_tree.compile_plan(warm_func, 17, 512, compressed_ki=False)
     timed_forward(
         qi[:17].contiguous(),
         ki[:512].contiguous(),
@@ -1127,8 +1150,9 @@ def test_tree_asymmetric_workspace_scales_with_sum_of_visible_blocks(branch, fp1
 @pytest.mark.parametrize("q_len,k_len", [(1, 1), (33, 512), (17, 2304)])
 @pytest.mark.parametrize("use_fp16_score", [False, True])
 @pytest.mark.parametrize("deterministic", [False, True])
+@pytest.mark.parametrize("compressed_ki", [False, True], ids=["token-ki", "compact-ki"])
 def test_tree_lse_matches_causal(
-    q_len, k_len, use_fp16_score, deterministic, monkeypatch
+    q_len, k_len, use_fp16_score, deterministic, compressed_ki, monkeypatch
 ):
     from msa_v2 import indexer
     from tests.training.msa_v2.cute.compact_indexer import compact_keys
@@ -1141,12 +1165,15 @@ def test_tree_lse_matches_causal(
     )
     torch.manual_seed(67)
     func, positions = make_func(q_len, k_len)
-    plan = indexer_tree.compile_plan(func, q_len, k_len)
+    if compressed_ki:
+        plan = indexer_tree.compile_plan(func, q_len, k_len)
+    else:
+        plan = indexer_tree.compile_plan(func, q_len, k_len, compressed_ki=False)
     qi = torch.randn(q_len, 16, 128, device="cuda", dtype=torch.bfloat16)
     ki = torch.randn(k_len, 1, 128, device="cuda", dtype=torch.bfloat16)
     options = dict(deterministic=deterministic, use_fp16_score=use_fp16_score)
     compact, cu_ki, ki = compact_keys(ki, plan.cu_k)
-    actual = timed_forward(qi, ki, plan, **options)
+    actual = timed_forward(qi, compact if compressed_ki else ki, plan, **options)
     causal = indexer.forward(
         qi,
         compact,
@@ -1186,7 +1213,7 @@ def test_tree_union_counts_overlap_and_long_query():
     func[0, 0, 2, :q_len] = 384
     func[0, 0, 3, :q_len] = 320
     func[0, 0, 4, :q_len] = positions + 1
-    plan = indexer_tree.compile_plan(func, q_len, k_len)
+    plan = indexer_tree.compile_plan(func, q_len, k_len, compressed_ki=False)
     torch.testing.assert_close(plan.visible_counts, positions + 1, atol=0, rtol=0)
     assert_plan_metadata(plan, func, positions)
     qi = torch.randn(q_len, 16, 128, device="cuda", dtype=torch.bfloat16)
@@ -1219,7 +1246,7 @@ def test_tree_union_counts_overlap_and_long_query():
     large_func[0, 0, 2, :large_q] = 32
     large_positions = torch.full((large_q,), 31, device="cuda", dtype=torch.int32)
     large_plan = indexer_tree.compile_plan(
-        large_func, large_q, large_q, large_positions
+        large_func, large_q, large_q, large_positions, compressed_ki=False
     )
     large_qi = torch.randn(large_q, 16, 128, device="cuda", dtype=torch.bfloat16)
     large_ki = torch.randn(large_q, 1, 128, device="cuda", dtype=torch.bfloat16)

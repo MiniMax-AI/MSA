@@ -110,7 +110,9 @@ def forward(
     if not math.isfinite(sm_scale) or sm_scale <= 0:
         raise ValueError("sm_scale must be finite and positive")
     _check(qi, (plan.q_len, 16, 128), torch.bfloat16, plan.device, "qi")
-    _check(ki, (plan.k_len, 1, 128), torch.bfloat16, plan.device, "ki")
+    # Compact KI: center c stands for tokens [4c, 4c + 4) of the sequence.
+    k_rows = (plan.k_len + 3) // 4 if plan.compressed_ki else plan.k_len
+    _check(ki, (k_rows, 1, 128), torch.bfloat16, plan.device, "ki")
     if block_bases is not None:
         _check(block_bases, (plan.q_len,), torch.int32, plan.device, "block_bases")
     if workspace is None:
@@ -158,6 +160,7 @@ def forward(
         "tree_indexer_forward",
         capability,
         plan.is_prefix,
+        plan.compressed_ki,
         deterministic,
         use_fp16_score,
         block_bases is not None,
@@ -232,6 +235,7 @@ def forward(
             local_blocks=local_blocks,
             ignore_local_block=ignore_local_block,
             use_tmem_load_reduce=capability == (10, 3),
+            compressed_ki=plan.compressed_ki,
         )
         compile_args = args[:2] + stat_fakes + args[4:]
         _COMPILE_CACHE[key] = compile_or_load(

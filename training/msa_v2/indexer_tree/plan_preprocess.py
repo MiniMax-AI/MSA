@@ -7,10 +7,17 @@ from cuda.bindings import driver as cuda
 
 BLOCK_SIZE = 16
 K_TILE = 128
+# Compact KI: one MMA tile reads 128 centers covering 512 tokens.
+COMPACT_K_TILE = 512
 Q_TILE = 16
 MAX_K_LEN = 1 << 20
-BLOCKS_PER_TILE = K_TILE // BLOCK_SIZE
-FULL_MASK = (1 << BLOCKS_PER_TILE) - 1
+
+
+def _tile_masks(k_tile: int) -> tuple[int, int]:
+    """Blocks per K tile and the int32 bit pattern of a fully visible tile."""
+    blocks = k_tile // BLOCK_SIZE
+    full = (1 << blocks) - 1
+    return blocks, full - (1 << 32) if full >= 1 << 31 else full
 
 
 class TreePlanValidate:
@@ -123,6 +130,10 @@ class TreePlanValidate:
 class TreePlanBlocks:
     threads = 256
 
+    def __init__(self, k_tile: int = K_TILE):
+        self.k_tile = k_tile
+        self.blocks_per_tile, _ = _tile_masks(k_tile)
+
     @cute.jit
     def __call__(
         self,
@@ -174,15 +185,14 @@ class TreePlanBlocks:
                     begin = m_func[(2 * interval - 1, q)]
                 end = m_func[(2 * interval, q)]
                 if end > begin:
-                    lo = min(
-                        max(begin // BLOCK_SIZE - slot * BLOCKS_PER_TILE, 0),
-                        BLOCKS_PER_TILE,
+                    bpt = self.blocks_per_tile
+                    lo = min(max(begin // BLOCK_SIZE - slot * bpt, 0), bpt)
+                    hi = min(max(cute.ceil_div(end, BLOCK_SIZE) - slot * bpt, 0), bpt)
+                    # 64-bit shifts: a 512-token tile has 32 blocks.
+                    bits = ((cutlass.Int64(1) << cutlass.Int64(hi)) - 1) ^ (
+                        (cutlass.Int64(1) << cutlass.Int64(lo)) - 1
                     )
-                    hi = min(
-                        max(cute.ceil_div(end, BLOCK_SIZE) - slot * BLOCKS_PER_TILE, 0),
-                        BLOCKS_PER_TILE,
-                    )
-                    mask |= ((1 << hi) - 1) ^ ((1 << lo) - 1)
+                    mask |= bits.to(cutlass.Int32)
                     if cutlass.const_expr(m_candidates is not None):
                         first = max(begin // BLOCK_SIZE, union_end)
                         last = cute.ceil_div(end, BLOCK_SIZE)
@@ -190,7 +200,7 @@ class TreePlanBlocks:
                         if slot >= rank and slot < rank + count:
                             candidate = first + slot - rank
                         rank += count
-                        base += max(min(last, slot * BLOCKS_PER_TILE) - first, 0)
+                        base += max(min(last, slot * self.blocks_per_tile) - first, 0)
                         union_end = max(union_end, last)
             if slot < m_masks.shape[1]:
                 m_masks[(q, slot)] = mask
@@ -203,6 +213,10 @@ class TreePlanBlocks:
 
 
 class TreePlanSchedule:
+    def __init__(self, k_tile: int = K_TILE):
+        self.k_tile = k_tile
+        _, self.full_mask = _tile_masks(k_tile)
+
     @cute.jit
     def __call__(
         self,
@@ -244,8 +258,8 @@ class TreePlanSchedule:
                         mask = m_masks[(q, tile)]
                         full = (
                             full
-                            and mask == FULL_MASK
-                            and (tile + 1) * K_TILE <= m_positions[q] + 1
+                            and mask == self.full_mask
+                            and (tile + 1) * self.k_tile <= m_positions[q] + 1
                         )
                         any_visible = any_visible or mask != 0
             else:

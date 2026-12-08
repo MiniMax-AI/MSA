@@ -24,11 +24,15 @@ class TreeIndexerForwardSm100:
         init_blocks=0,
         local_blocks=1,
         ignore_local_block=False,
+        compressed_ki=False,
     ):
+        # Compact KI holds one center per four tokens; K tiles then cover 128
+        # centers (512 tokens) and use the compact-center epilogue.
         self.gemm = TreeIndexerGemmSm100(
             use_pdl=True,
             use_fp16_score=use_fp16_score,
             use_tmem_load_reduce=use_tmem_load_reduce,
+            compression_centers=4 if compressed_ki else 0,
         )
         self.topk = MsaIndexerTopkSm100(
             init_blocks=init_blocks,

@@ -121,7 +121,7 @@ def main():
             func[0, 0, 0, :q_len] = (
                 torch.arange(q_len, device="cuda") + k_len - q_len + 1
             )
-            plan = indexer_tree.compile_plan(func, q_len, k_len)
+            plan = indexer_tree.compile_plan(func, q_len, k_len, compressed_ki=False)
             compact, cu_ki, ki = compact_keys(ki, plan.cu_k)
             tree_workspace = indexer_tree.allocate_workspace(plan, use_fp16_score=fp16)
             normal_workspace = allocate_indexer_workspace(

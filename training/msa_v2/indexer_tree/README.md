@@ -13,7 +13,7 @@ All inputs are contiguous CUDA tensors on the same device with 16-byte aligned a
 | Input | dtype | shape |
 |---|---|---|
 | qi | BF16 | [Q,16,128] |
-| ki | BF16 | [K,1,128] |
+| ki | BF16 | [ceil(K/4),1,128] by default, [K,1,128] with `compressed_ki=False` |
 | arbitrary_func | int32 | [1,1,n_func,func_q_len] |
 | local_block_positions (optional) | int32 | [Q] |
 | block_bases (optional) | int32 | [Q] |
@@ -45,9 +45,24 @@ KV and metadata coordinates.
 Scoring follows v2 maximum scaled-QK:
 
 ```text
-score[q,b] = max_h(max_visible_k_in_b(qi[q,h] dot ki[k] * sm_scale))
+score[q,b] = max_h(max_visible_k_in_b(qi[q,h] dot token_key[k] * sm_scale))
 score_log2[q,b] = score[q,b] * log2(e)
 ```
+
+### Compact KI
+
+`compile_plan()` uses compact KI by default (`compressed_ki=True`). The tensor `ki` holds
+one center per four tokens, `[ceil(K/4),1,128]`, and center `c` stands for tokens
+`[4c, 4c+4)` from the start of the sequence (the last center may cover fewer
+tokens). Func, local positions, block ids and all outputs stay in token
+coordinates and are unchanged. Each visible token sees its center's key, so the
+result equals passing the centers copied back to token length: a block's score is
+the maximum over its visible centers, and the LSEs weight each center by its
+visible tokens (1-4 at the local causal endpoint, 4 elsewhere, since interval
+endpoints are 16-token aligned). The index GEMM then reads a quarter of the keys.
+With compact KI, `token_key[k] = ki[k // 4]`. Existing callers that supply one
+key per token must pass `compressed_ki=False` to `compile_plan`; then
+`token_key[k] = ki[k]`. Pass the matching KI layout to `forward`.
 
 ## Public API
 
@@ -58,7 +73,7 @@ plan = indexer_tree.compile_plan(func, q_len, kv_len)
 workspace = indexer_tree.allocate_workspace(plan, use_fp16_score=False)
 indices, lengths, selected_lse, index_lse = indexer_tree.forward(
     qi,
-    ki,
+    compact_ki,
     plan,
     workspace=workspace,
     sm_scale=128**-0.5,

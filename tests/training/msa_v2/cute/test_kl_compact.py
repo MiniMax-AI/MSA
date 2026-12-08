@@ -113,7 +113,11 @@ def test_compact_kl_contract(
         assert got.shape == ref.shape and got.dtype == torch.float32
         assert torch.isfinite(got).all()
         torch.testing.assert_close(got, ref, atol=2e-5, rtol=2e-3)
-        if torch.count_nonzero(ref):
+        if local_only and not ignore_local:
+            # A single center covers every visible token, so softmax probabilities are
+            # invariant to qi/ki and the exact gradient is identically zero (up to ~1e-7).
+            assert got.abs().max().item() < 1e-6
+        elif torch.count_nonzero(ref):
             assert cosine_similarity(got, ref) >= 0.99999
     if deterministic:
         for _ in range(10):
@@ -490,8 +494,9 @@ def test_compact_kl_preserves_cancelling_window_deltas(
     )
 
     centers = torch.arange(nk, device=cuda_device) // 4
-    teacher = q[0].float() @ k[:, 0].float().T * sm_scale
-    student = qi[0].float() @ ki[centers, 0].float().T * sm_scale_i
+    # Use FP64 matmul for the reference logits so CUDA TF32 does not truncate 40.0 + 0.016.
+    teacher = (q[0].double() @ k[:, 0].double().T * sm_scale).float()
+    student = (qi[0].double() @ ki[centers, 0].double().T * sm_scale_i).float()
     lse = teacher.logsumexp(-1, keepdim=False).unsqueeze(0)
     lsei = student.logsumexp(-1, keepdim=False).unsqueeze(0)
 
@@ -502,9 +507,11 @@ def test_compact_kl_preserves_cancelling_window_deltas(
     assert delta_fp32.abs().max().item() > 0.10
     assert 5e-5 < center_sums.abs().max().item() < 5e-4
 
-    ref_dqi = (delta_fp32 @ ki[centers, 0].float() * sm_scale_i).unsqueeze(0)
+    ref_dqi = (delta_fp32.double() @ ki[centers, 0].double() * sm_scale_i).float().unsqueeze(0)
     ref_dki = torch.zeros_like(ki, dtype=torch.float32)
-    ref_dki[:, 0].index_add_(0, centers, delta_fp32.T @ qi[0].float() * sm_scale_i)
+    ref_dki[:, 0].index_add_(
+        0, centers, (delta_fp32.double().T @ qi[0].double() * sm_scale_i).float()
+    )
 
     topk = torch.full((1, nq, 128), -1, dtype=torch.int32, device=cuda_device)
     topk[0, 0, 0] = 0

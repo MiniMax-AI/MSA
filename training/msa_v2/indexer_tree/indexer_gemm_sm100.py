@@ -16,6 +16,9 @@ class TreeIndexerGemmSm100(MsaIndexerGemmSm100):
     also pack discontiguous visible intervals densely within each row.
     """
 
+    def __init__(self, **kwargs):
+        super().__init__(tree_mode=True, **kwargs)
+
     @cute.jit
     def _tree_math_tiles(
         self,

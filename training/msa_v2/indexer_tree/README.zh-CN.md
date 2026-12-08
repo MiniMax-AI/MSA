@@ -13,7 +13,7 @@
 | 输入 | dtype | shape |
 |---|---|---|
 | qi | BF16 | [Q,16,128] |
-| ki | BF16 | [K,1,128] |
+| ki | BF16 | 默认 [ceil(K/4),1,128]，`compressed_ki=False` 时为 [K,1,128] |
 | arbitrary_func | int32 | [1,1,n_func,func_q_len] |
 | local_block_positions（可选） | int32 | [Q] |
 | block_bases（可选） | int32 | [Q] |
@@ -44,9 +44,20 @@ TopK 先保留最前 `init_blocks` 个和最后 `local_blocks` 个可见 blocks�
 打分沿用 v2 的最大 scaled-QK：
 
 ```text
-score[q,b] = max_h(max_visible_k_in_b(qi[q,h] dot ki[k] * sm_scale))
+score[q,b] = max_h(max_visible_k_in_b(qi[q,h] dot token_key[k] * sm_scale))
 score_log2[q,b] = score[q,b] * log2(e)
 ```
+
+### 压缩 KI
+
+`compile_plan()` 默认使用压缩 KI（`compressed_ki=True`）。`ki` 每 4 个 token 存一个中心，
+形状 `[ceil(K/4),1,128]`，第 `c` 个中心代表从序列起点算起的 token `[4c, 4c+4)`（最后一个中心
+可能不足 4 个 token）。Func、local 位置、block id 和全部输出仍使用 token 坐标，语义不变。
+每个可见 token 使用其中心的 key，因此结果等同于把中心复制回 token 长度后传入：block score 取其可见
+中心的最大值，LSE 按每个中心的可见 token 数加权（local causal endpoint 处为 1–4，其余为 4，
+因为区间端点按 16 tokens 对齐）。index GEMM 只读取四分之一的 key。压缩布局下，`token_key[k] = ki[k // 4]`。
+已有调用方如果每个 token 提供一个 key，须在 `compile_plan` 中传入 `compressed_ki=False`，
+此时 `token_key[k] = ki[k]`。`forward` 须传入与 plan 布局匹配的 KI。
 
 ## 公开 API
 
@@ -57,7 +68,7 @@ plan = indexer_tree.compile_plan(func, q_len, kv_len)
 workspace = indexer_tree.allocate_workspace(plan, use_fp16_score=False)
 indices, lengths, selected_lse, index_lse = indexer_tree.forward(
     qi,
-    ki,
+    compact_ki,
     plan,
     workspace=workspace,
     sm_scale=128**-0.5,

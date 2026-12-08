@@ -10,6 +10,7 @@ import torch
 from msa_v2._common.aot_cache import compile_or_load
 from msa_v2.indexer.interface import _call_compiled, _make_env_stream
 from msa_v2.indexer_tree.plan_preprocess import (
+    COMPACT_K_TILE,
     K_TILE,
     Q_TILE,
     MAX_K_LEN,
@@ -21,7 +22,7 @@ from msa_v2.indexer_tree.plan_preprocess import (
 _COMPILE_CACHE: dict[tuple, object] = {}
 
 
-def _launch(stage, tensors, capability, *scalars):
+def _launch(stage, tensors, capability, *scalars, k_tile=None):
     args = (
         tuple(
             from_dlpack(t, assumed_align=4, enable_tvm_ffi=True).mark_layout_dynamic(
@@ -33,12 +34,18 @@ def _launch(stage, tensors, capability, *scalars):
         )
         + scalars
     )
-    key = ("tree_plan", stage.__name__, capability, tuple(t is None for t in tensors))
+    key = (
+        "tree_plan",
+        stage.__name__,
+        capability,
+        tuple(t is None for t in tensors),
+    ) + (() if k_tile is None else (k_tile,))
     if key not in _COMPILE_CACHE:
+        op = stage() if k_tile is None else stage(k_tile)
         _COMPILE_CACHE[key] = compile_or_load(
             key,
             lambda: cute.compile(
-                stage(), *args, _make_env_stream(), options="--enable-tvm-ffi"
+                op, *args, _make_env_stream(), options="--enable-tvm-ffi"
             ),
             log_prefix="tree_plan",
         )
@@ -67,6 +74,8 @@ class IndexerPlan:
     slot_bases: torch.Tensor | None
     score_row_offsets: torch.Tensor
     score_capacity: int
+    # KI holds one center per four tokens; K tiles cover 512 tokens.
+    compressed_ki: bool = True
 
     @property
     def device(self) -> torch.device:
@@ -79,14 +88,19 @@ def compile_plan(
     q_len: int,
     kv_len: int | None = None,
     local_block_positions: torch.Tensor | None = None,
+    *,
+    compressed_ki: bool = True,
 ) -> IndexerPlan:
     """Validate and materialize a Func plan outside training and Graph capture.
 
+    KI defaults to one center per four tokens. Pass compressed_ki=False for token KI.
     This explicit offline operation reads a validation summary on the host.
     Forward never reads device values on the host. Only visible metadata is retained;
     changing Func requires compiling a new plan.
     """
     kv_len = q_len if kv_len is None else kv_len
+    if type(compressed_ki) is not bool:
+        raise TypeError("compressed_ki must be a Python bool")
     if type(q_len) is not int or type(kv_len) is not int:
         raise TypeError("q_len and kv_len must be Python ints")
     if not 1 <= q_len <= kv_len <= MAX_K_LEN:
@@ -119,7 +133,8 @@ def compile_plan(
         return torch.empty(shape, dtype=torch.int32, device=device)
 
     positions, visible, candidate_counts = (empty(q_len) for _ in range(3))
-    num_tiles = (kv_len + K_TILE - 1) // K_TILE
+    k_tile = COMPACT_K_TILE if compressed_ki else K_TILE
+    num_tiles = (kv_len + k_tile - 1) // k_tile
     num_q_tiles = (q_len + Q_TILE - 1) // Q_TILE
     cu_q, cu_k = empty(2), empty(2)
     batches, queries = empty(num_q_tiles), empty(num_q_tiles)
@@ -170,8 +185,15 @@ def compile_plan(
     if n_func != 1:
         candidates = empty((q_len, (max_candidates + 31) // 32 * 32))
         slot_bases = empty((q_len, num_tiles))
-    _launch(TreePlanBlocks, (func, masks, candidates, slot_bases), capability)
-    _launch(TreePlanSchedule, (masks, positions, tile_indices, tile_counts), capability)
+    _launch(
+        TreePlanBlocks, (func, masks, candidates, slot_bases), capability, k_tile=k_tile
+    )
+    _launch(
+        TreePlanSchedule,
+        (masks, positions, tile_indices, tile_counts),
+        capability,
+        k_tile=k_tile,
+    )
     return IndexerPlan(
         q_len,
         kv_len,
@@ -190,4 +212,5 @@ def compile_plan(
         slot_bases,
         score_row_offsets,
         score_capacity,
+        compressed_ki,
     )

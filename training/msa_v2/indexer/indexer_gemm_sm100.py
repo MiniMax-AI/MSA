@@ -400,6 +400,7 @@ class MsaIndexerGemmSm100:
         compression_centers: int = 0,
         c4_split: bool = False,
         c4_ring: bool = True,
+        tree_mode: bool = False,
     ):
         if (q_heads, kv_heads, head_dim, block_size) != (16, 1, 128, 16):
             raise ValueError("K1 requires Hq=16, Hkv=1, D=128, block_size=16")
@@ -426,6 +427,14 @@ class MsaIndexerGemmSm100:
         # The uncompressed mode is shared with the separate tree indexer.
         self.compression_centers = compression_centers
         self.compressed = compression_centers == 4
+        # The tree indexer schedules its own planned tiles: compressed tree
+        # kernels keep the round-robin compact-center epilogue but none of the
+        # prepared compact task records, ring or claim gate.
+        self.tree_mode = tree_mode
+        if tree_mode and self.compressed:
+            c4_split = False
+            c4_ring = False
+        self.c4_tasks = self.compressed and not tree_mode
         self.centers_per_block = 4
         # The compressed reduction folds four centers per block in registers.
         self.use_tmem_load_reduce = use_tmem_load_reduce and not self.compressed
@@ -498,7 +507,9 @@ class MsaIndexerGemmSm100:
         self.c4_ldred = self.C4_LDRED and use_tmem_load_reduce
         # Round-robin tiles rotate globally across tasks; row-LSE partials
         # merge without a per-task barrier (last arriving warp merges).
-        self.c4_async_merge = self.compressed and not self.c4_split
+        # Tree tasks span a whole query cluster's planned tiles, so their row
+        # partials merge through the per-task barrier instead.
+        self.c4_async_merge = self.compressed and not self.c4_split and not tree_mode
         if self.c4_split:
             self.num_math_wgs = 4
             self.q_load_warp_id = 16
@@ -513,9 +524,10 @@ class MsaIndexerGemmSm100:
         # Ring work distribution (short items) or direct CLC consumption by
         # every role (long items); both claim items dynamically through CLC.
         self.c4_ring = self.compressed and bool(c4_ring)
-        # The reducing loads pay off for short ring items; direct-CLC long
-        # items keep one 32-column load per part.
-        self.c4_ldred = self.c4_ldred and self.c4_ring
+        # The reducing loads pay off for short ring items and for the tree's
+        # fully visible tiles; direct-CLC long items keep one 32-column load
+        # per part.
+        self.c4_ldred = self.c4_ldred and (self.c4_ring or tree_mode)
         self.clc_scheduler_warp_id = self.empty_warp_ids[0]
         self.math_threads = cute.arch.WARP_SIZE * len(self.math_wg0_warp_ids)
         self.num_math_warps = self.num_math_wgs * len(self.math_wg0_warp_ids)
@@ -678,7 +690,7 @@ class MsaIndexerGemmSm100:
             mIdxLse.iterator,
             cute.make_layout(cute.size(mIdxLse)),
         )
-        if cutlass.const_expr(self.compressed):
+        if cutlass.const_expr(self.c4_tasks):
             # One cluster per prepared work item (16-query task or split-K
             # chunk); CLC hands not-yet-launched items to finished clusters.
             num_task_slots = cute.size(mTaskInfo, mode=[0]) // cutlass.Int32(
@@ -904,7 +916,7 @@ class MsaIndexerGemmSm100:
 
         tile_begin = cutlass.Int32(0)
         partial_slot = cutlass.Int32(-1)
-        if cutlass.const_expr(self.compressed):
+        if cutlass.const_expr(self.c4_tasks):
             tile_begin, partial_slot = self._c4_task_record(work_tile, (6, 7))
         elif cutlass.const_expr(self._c4_chunk_info is not None):
             task_idx = work_tile.tile_idx[0] // cutlass.Int32(self.cta_group_size)
@@ -1064,7 +1076,7 @@ class MsaIndexerGemmSm100:
         work_tile = hw_scheduler.initial_work_tile_info()
         while work_tile.is_valid_tile:
             if is_leader_cta:
-                if cutlass.const_expr(self.compressed):
+                if cutlass.const_expr(self.c4_tasks):
                     # Direct mode: claim like the ring scheduler, once the
                     # K-load warp has nearly issued the assigned items.
                     task_idx = work_tile.tile_idx[0] // cutlass.Int32(
@@ -1897,6 +1909,7 @@ class MsaIndexerGemmSm100:
         rL: cute.Tensor,
         partial_l: cutlass.Float32,
         partial_m: cutlass.Float32,
+        tree_part=None,
     ) -> tuple[cutlass.Float32, cutlass.Float32]:
         """Per-block stabilized LSE with causal copy multiplicities.
 
@@ -1908,10 +1921,9 @@ class MsaIndexerGemmSm100:
 
         cpb = self.centers_per_block
         for block_in_part in cutlass.range_constexpr(self.c4_part_centers // cpb):
-            block_token_begin = part_begin + cutlass.Int32(
-                block_in_part * self.block_size
-            )
-            if block_token_begin < row_visible_k:
+            if self._c4_block_visible(
+                part_begin, row_visible_k, cutlass.Int32(block_in_part), tree_part
+            ):
                 center = block_in_part * cpb
                 block_max = (
                     fmax3_f32(
@@ -2275,6 +2287,40 @@ class MsaIndexerGemmSm100:
         return part_full, span_max_raw, span_min_raw, block_maxes
 
     @cute.jit
+    def _c4_store_slot(
+        self,
+        row_score_base: cutlass.Int64,
+        block_begin: cutlass.Int32,
+        block_in_part: cutlass.Int32,
+        tree_part,
+    ) -> cutlass.Int64:
+        """Compact score / LSE slot of one block of a part. Tree parts pack
+        their visible blocks densely from ``store_base`` in block order."""
+
+        if cutlass.const_expr(tree_part is None):
+            return row_score_base + cutlass.Int64(block_begin + block_in_part)
+        part_mask, store_base = tree_part
+        lower = (cutlass.Uint32(1) << cutlass.Uint32(block_in_part)) - cutlass.Uint32(1)
+        return store_base + cutlass.Int64(
+            cute.arch.popc(cutlass.Uint32(part_mask) & lower).to(cutlass.Int32)
+        )
+
+    @cute.jit
+    def _c4_block_visible(
+        self,
+        part_begin: cutlass.Int32,
+        row_visible_k: cutlass.Int32,
+        block_in_part: cutlass.Int32,
+        tree_part,
+    ) -> cutlass.Boolean:
+        visible = part_begin + block_in_part * cutlass.Int32(self.block_size) < row_visible_k
+        if cutlass.const_expr(tree_part is not None):
+            visible = visible and (
+                (tree_part[0] >> block_in_part) & cutlass.Int32(1)
+            ) != cutlass.Int32(0)
+        return visible
+
+    @cute.jit
     def _c4_head_scores(
         self,
         block_maxes,
@@ -2343,6 +2389,7 @@ class MsaIndexerGemmSm100:
         subgroup_mask: cutlass.Uint32,
         row_score_base: cutlass.Int64,
         mBlockLseLog2: cute.Tensor,
+        tree_part=None,
     ) -> None:
         """Merge per-head block partition functions over the 16 head lanes.
 
@@ -2393,12 +2440,12 @@ class MsaIndexerGemmSm100:
             else:
                 other_m = cute.arch.shuffle_sync_bfly(head_m, offset, mask=subgroup_mask)
                 head_m, head_l = _merge_lse_pair(head_m, head_l, other_m, other_l)
-        if head_stores and (
-            part_begin + head_block * cutlass.Int32(self.block_size) < row_visible_k
+        if head_stores and self._c4_block_visible(
+            part_begin, row_visible_k, head_block, tree_part
         ):
-            mBlockLseLog2[row_score_base + cutlass.Int64(block_begin + head_block)] = (
-                head_m + cute_math.log2(head_l, fastmath=True)
-            )
+            mBlockLseLog2[
+                self._c4_store_slot(row_score_base, block_begin, head_block, tree_part)
+            ] = head_m + cute_math.log2(head_l, fastmath=True)
 
     @cute.jit
     def _c4_fold_scores_smem(
@@ -2411,12 +2458,14 @@ class MsaIndexerGemmSm100:
         row_score_base: cutlass.Int64,
         sm_scale_log2e: cutlass.Float32,
         mTopkScore: cute.Tensor,
+        tree_tile=None,
     ) -> None:
         """Head maxima of two adjacent blocks of this lane's query.
 
         Lane L serves query L // 16 (its own row's query) and blocks
         2 * (L % 16) + {0, 1} of the tile, reading the 16 head maxima each
-        thread stored for those blocks.
+        thread stored for those blocks. With ``tree_tile`` only blocks in the
+        row's tile mask are stored, densely from the tile's first slot.
         """
 
         cute.arch.sync_warp()
@@ -2435,13 +2484,26 @@ class MsaIndexerGemmSm100:
         b0 = block_pair * cutlass.Int32(2)
         if q_valid:
             token0 = tile_begin + b0 * cutlass.Int32(self.block_size)
+            visible_x = token0 < row_visible_k
+            visible_y = token0 + cutlass.Int32(self.block_size) < row_visible_k
             score_off = row_score_base + cutlass.Int64(tile_block_begin + b0)
-            if token0 < row_visible_k:
-                mTopkScore[score_off] = (max_x * sm_scale_log2e).to(self.score_dtype)
-            if token0 + cutlass.Int32(self.block_size) < row_visible_k:
-                mTopkScore[score_off + cutlass.Int64(1)] = (max_y * sm_scale_log2e).to(
-                    self.score_dtype
+            next_off = score_off + cutlass.Int64(1)
+            if cutlass.const_expr(tree_tile is not None):
+                tile_mask = cutlass.Uint32(tree_tile[0])
+                bit_x = (tile_mask >> cutlass.Uint32(b0)) & cutlass.Uint32(1)
+                bit_y = (tile_mask >> cutlass.Uint32(b0 + 1)) & cutlass.Uint32(1)
+                visible_x = visible_x and bit_x != cutlass.Uint32(0)
+                visible_y = visible_y and bit_y != cutlass.Uint32(0)
+                lower = (cutlass.Uint32(1) << cutlass.Uint32(b0)) - cutlass.Uint32(1)
+                score_off = row_score_base + cutlass.Int64(
+                    tile_block_begin
+                    + cute.arch.popc(tile_mask & lower).to(cutlass.Int32)
                 )
+                next_off = score_off + cutlass.Int64(bit_x.to(cutlass.Int32))
+            if visible_x:
+                mTopkScore[score_off] = (max_x * sm_scale_log2e).to(self.score_dtype)
+            if visible_y:
+                mTopkScore[next_off] = (max_y * sm_scale_log2e).to(self.score_dtype)
 
     @cute.jit
     def _reduce_c4_part(
@@ -2464,8 +2526,12 @@ class MsaIndexerGemmSm100:
         abs_l: cutlass.Float32,
         abs_hi_raw: cutlass.Float32,
         fold_addr: cutlass.Int32 = 0,
+        tree_part=None,
     ) -> tuple[cutlass.Float32, cutlass.Float32, cutlass.Float32]:
         """Reduce one register part (c4_part_centers centers) for one row.
+
+        ``tree_part`` = (8-bit visible-block mask of the part, compact slot of
+        its first visible block) restricts the part to a tree plan's blocks.
 
         Block maxima come first; the head-score folds are issued inside each
         LSE branch so their shuffle latency overlaps the exponentials. The
@@ -2476,6 +2542,25 @@ class MsaIndexerGemmSm100:
         part_full, span_max_raw, span_min_raw, block_maxes = self._c4_block_maxes(
             part_begin, row_visible_k, tTR_rAcc
         )
+        if cutlass.const_expr(tree_part is not None):
+            # Blocks outside the tree mask behave like causally invisible ones.
+            neg_inf = cutlass.Float32(self.neg_inf)
+            cpb = self.centers_per_block
+            for block_in_part in cutlass.range_constexpr(len(block_maxes)):
+                hidden = (
+                    (tree_part[0] >> cutlass.Int32(block_in_part)) & cutlass.Int32(1)
+                ) == cutlass.Int32(0)
+                for c in cutlass.range_constexpr(cpb):
+                    center = block_in_part * cpb + c
+                    tTR_rAcc[center] = cutlass.Float32(
+                        cutlass.select_(hidden, neg_inf, tTR_rAcc[center])
+                    )
+                block_maxes[block_in_part] = cutlass.Float32(
+                    cutlass.select_(hidden, neg_inf, block_maxes[block_in_part])
+                )
+            part_full = part_full and tree_part[0] == cutlass.Int32(
+                (1 << len(block_maxes)) - 1
+            )
         # Per-head block partition functions as (log2 max, sum) pairs; the
         # absolute-unit paths use reference 0. Blocks without a visible token
         # keep a zero sum and are never stored after the head merge.
@@ -2550,8 +2635,12 @@ class MsaIndexerGemmSm100:
                     [
                         cutlass.Float32(
                             cutlass.select_(
-                                cutlass.Int32(block_in_part * self.block_size)
-                                < part_visible,
+                                self._c4_block_visible(
+                                    part_begin,
+                                    row_visible_k,
+                                    cutlass.Int32(block_in_part),
+                                    tree_part,
+                                ),
                                 block_maxes[block_in_part],
                                 cutlass.Float32(0.0),
                             )
@@ -2578,6 +2667,7 @@ class MsaIndexerGemmSm100:
                     rL,
                     partial_l,
                     partial_m,
+                    tree_part,
                 )
         self._c4_head_lse(
             rM,
@@ -2591,6 +2681,7 @@ class MsaIndexerGemmSm100:
             subgroup_mask,
             row_score_base,
             mBlockLseLog2,
+            tree_part,
         )
         return partial_l, partial_m, abs_l
 
@@ -2614,8 +2705,15 @@ class MsaIndexerGemmSm100:
         mBlockLseLog2: cute.Tensor,
         score_row_layout,
         tile_base: cutlass.Int32 = 0,
+        tree: Optional[tuple] = None,
+        num_full_k_tiles: cutlass.Int32 = 0,
     ) -> tuple[cutlass.Float32, cutlass.Float32]:
         """Compressed-center tiles: every warpgroup reduces its part of each.
+
+        With ``tree`` the slots walk the cluster's planned physical tiles; the
+        leading ``num_full_k_tiles`` are fully visible to every query of the
+        cluster (fast path) and the rest apply the (query, tile) block mask,
+        storing visible blocks densely from the tile's compact slot base.
 
         Each 128-center tile is split into num_math_wgs parts of
         c4_part_centers centers; warpgroup w loads only part w, so only that
@@ -2706,6 +2804,19 @@ class MsaIndexerGemmSm100:
             tTR_tAcc = tTR_tAcc_staged[
                 (None, None, None, None, tile_consumer_state.index)
             ]
+            # Physical tile, its first score slot and the row's block mask.
+            tile_abs = k_tile_idx + tile_base
+            tile_store_block = tile_abs * cutlass.Int32(self.tile_blocks)
+            tree_tile = None
+            if cutlass.const_expr(tree is not None):
+                tile_abs = tree[1][(q_local // self.q_per_cluster, k_tile_idx)]
+                tile_store_block = tile_abs * cutlass.Int32(self.tile_blocks)
+                tile_mask = cutlass.Int32(0)
+                if q_valid:
+                    tile_mask = tree[2][(q_local, tile_abs)]
+                    if cutlass.const_expr(len(tree) > 4 and tree[4] is not None):
+                        tile_store_block = cutlass.Int32(tree[4][(q_local, tile_abs)])
+                tree_tile = (tile_mask, tile_store_block)
             if cutlass.const_expr(self.c4_prefetch):
                 # Double-buffered 32-center parts: part p + 1's TMEM load is
                 # in flight while part p is reduced; the stage is released as
@@ -2762,10 +2873,11 @@ class MsaIndexerGemmSm100:
                 # Tiles every row of the warp sees completely take an unrolled
                 # fast path; the decision is warp-uniform because tcgen05.ld is
                 # warp-collective.
-                tile_abs = k_tile_idx + tile_base
                 tile_full = (tile_abs + cutlass.Int32(1)) * cutlass.Int32(
                     self.tile_tokens
                 ) <= row_visible_k
+                if cutlass.const_expr(tree is not None):
+                    tile_full = k_tile_idx < num_full_k_tiles
                 if not q_valid:
                     tile_full = cutlass.Boolean(False)
                 warp_full = cute.arch.vote_ballot_sync(tile_full) == cutlass.Uint32(
@@ -2806,7 +2918,7 @@ class MsaIndexerGemmSm100:
                             sm_scale_log2e,
                             part_acc,
                             (
-                                tile_abs * cutlass.Int32(self.tile_blocks),
+                                tile_store_block,
                                 row_visible_k,
                                 head_block,
                                 head_stores,
@@ -2851,7 +2963,7 @@ class MsaIndexerGemmSm100:
                         acc_pipe.consumer_release(tile_consumer_state)
                 partial_l, partial_m, abs_l = self._c4_part_if_visible(
                     q_valid,
-                    k_tile_idx + tile_base,
+                    tile_abs,
                     part,
                     row_visible_k,
                     q_head,
@@ -2874,17 +2986,19 @@ class MsaIndexerGemmSm100:
                         4 * (self.c4_part_centers // self.centers_per_block)
                     ),
                     slow_part_mask,
+                    tree_tile,
                 )
             if cutlass.const_expr(self.c4_fold_smem):
                 self._c4_fold_scores_smem(
                     fold_read_addr,
                     q_valid,
-                    (k_tile_idx + tile_base) * cutlass.Int32(self.tile_tokens),
-                    (k_tile_idx + tile_base) * cutlass.Int32(self.tile_blocks),
+                    tile_abs * cutlass.Int32(self.tile_tokens),
+                    tile_store_block,
                     row_visible_k,
                     row_score_base,
                     sm_scale_log2e,
                     mTopkScore,
+                    tree_tile,
                 )
         # Merge the absolute-unit sum (reference 0) into the stabilized pair.
         if abs_l > cutlass.Float32(0.0):
@@ -2918,9 +3032,15 @@ class MsaIndexerGemmSm100:
         abs_hi_raw: cutlass.Float32,
         fold_addr: cutlass.Int32 = 0,
         part_mask: cutlass.Int32 = -1,
+        tree_tile=None,
     ) -> tuple[cutlass.Float32, cutlass.Float32, cutlass.Float32]:
         """Reduce one loaded part unless the row sees none of its tokens
-        (or the part is not in this row's part_mask)."""
+        (or the part is not in this row's part_mask).
+
+        ``tree_tile`` = (row block mask of the tile, its first score slot):
+        the part keeps its 8 mask bits and stores its visible blocks densely
+        after the tile's visible blocks that precede it.
+        """
 
         num_parts = self.n_block_size // self.c4_part_centers
         part_tokens = self.tile_tokens // num_parts
@@ -2931,10 +3051,25 @@ class MsaIndexerGemmSm100:
         block_begin = k_tile_idx * cutlass.Int32(
             self.tile_blocks
         ) + part * cutlass.Int32(part_blocks)
+        tree_part = None
+        part_bits = cutlass.Int32(1)
+        if cutlass.const_expr(tree_tile is not None):
+            tile_mask, tile_store_block = tree_tile
+            shift = cutlass.Uint32(part * cutlass.Int32(part_blocks))
+            part_bits = cutlass.Int32(
+                cutlass.Uint32(tile_mask) >> shift
+            ) & cutlass.Int32((1 << part_blocks) - 1)
+            lower = (cutlass.Uint32(1) << shift) - cutlass.Uint32(1)
+            store_base = row_score_base + cutlass.Int64(
+                tile_store_block
+                + cute.arch.popc(cutlass.Uint32(tile_mask) & lower).to(cutlass.Int32)
+            )
+            tree_part = (part_bits, store_base)
         if (
             q_valid
             and part_begin < row_visible_k
             and ((part_mask >> part) & cutlass.Int32(1)) != cutlass.Int32(0)
+            and part_bits != cutlass.Int32(0)
         ):
             partial_l, partial_m, abs_l = self._reduce_c4_part(
                 part_begin,
@@ -2955,6 +3090,7 @@ class MsaIndexerGemmSm100:
                 abs_l,
                 abs_hi_raw,
                 fold_addr,
+                tree_part,
             )
         return partial_l, partial_m, abs_l
 
@@ -3504,6 +3640,8 @@ class MsaIndexerGemmSm100:
                 mBlockLseLog2,
                 score_row_layout,
                 tile_base,
+                tree=tree,
+                num_full_k_tiles=num_full_k_tiles,
             )
         elif check_q_bounds:
             partial_l, partial_m = self._math_wg_tiles(
@@ -3707,7 +3845,7 @@ class MsaIndexerGemmSm100:
             byte_alignment=128,
             swizzle=k_smem_layout.inner,
         )
-        if cutlass.const_expr(self.compressed):
+        if cutlass.const_expr(self.c4_tasks):
             # Every CTA in a cluster makes the same decision before barriers.
             # Live tasks occupy a prefix; CLC may still hand a live cluster a
             # padded slot, whose record is explicitly invalid and has no tiles.
@@ -4042,7 +4180,9 @@ class MsaIndexerGemmSm100:
             self.acc_dtype,
         )
         self._c4_red = None
-        if cutlass.const_expr(self.c4_fast_tiles and self.c4_ldred and self._ring_mode):
+        if cutlass.const_expr(
+            self.c4_fast_tiles and self.c4_ldred and (self._ring_mode or self.tree_mode)
+        ):
             red_plain_atom = cute.make_copy_atom(
                 tcgen05.Ld32x32bOp(tcgen05.Repetition.x4), self.acc_dtype
             )
@@ -4073,10 +4213,6 @@ class MsaIndexerGemmSm100:
         # warp then reaches the per-task LSE named barriers at the same PC.
         first_math_last_warp = self.num_math_warps - 1
         first_math_rank = warp_idx // len(self.math_wg0_warp_ids)
-        if cutlass.const_expr(tree is not None):
-            # Share instructions while preserving all three consumer ranks.
-            first_math_last_warp = self.math_wg2_warp_ids[-1]
-            first_math_rank = warp_idx // len(self.math_wg0_warp_ids)
         if warp_idx <= first_math_last_warp:
             cute.arch.setmaxregister_increase(self.num_regs_math)
             self._math_wg_clc(
@@ -4183,7 +4319,7 @@ class MsaIndexerGemmSm100:
             )
         elif warp_idx == self.k_load_warp_id:
             cute.arch.setmaxregister_decrease(self.num_regs_other)
-            if cutlass.const_expr(self.compressed):
+            if cutlass.const_expr(self.c4_tasks):
                 self._k_producer_c4_clc(
                     hw_scheduler,
                     clc_pipe,
