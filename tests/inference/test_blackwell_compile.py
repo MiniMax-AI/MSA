@@ -32,7 +32,9 @@ def _fake_tensor(dtype, shape, alignment=16):
 def test_decode_indexer_compiles_for_blackwell(
     arch: str, num_index_heads: int, query_length: int, input_dtype: type
 ) -> None:
-    from inference.msa_v1.indexer.decode.indexer_gemm_sm100 import DecodeIndexerGemmSm100
+    from inference.msa_v1.indexer.decode.indexer_gemm_sm100 import (
+        DecodeIndexerGemmSm100,
+    )
 
     assert Version(cutlass.__version__) >= Version("4.5.2")
 
@@ -239,7 +241,7 @@ def test_training_indexer_compiles_for_blackwell(
     monkeypatch, capability, tree, fp16_score
 ):
     module = importlib.import_module(
-        f"msa_v1.{'indexer_tree' if tree else 'indexer'}.m3_indexer"
+        f"msa_v1.{'indexer_tree' if tree else 'indexer'}.indexer_forward"
     )
     kwargs = {"use_fp16_score": fp16_score}
     if not tree:
@@ -266,7 +268,9 @@ def test_bf16_prefill_indexer_compiles_for_blackwell(
     capability, heads, factor, page_size, score_only
 ):
     assert Version(cutlass.__version__) >= Version("4.5.2")
-    from inference.msa_v1.indexer.prefill.bf16.indexer_gemm_sm100 import M3IndexerGemmSm100
+    from inference.msa_v1.indexer.prefill.bf16.indexer_gemm_sm100 import (
+        M3IndexerGemmSm100,
+    )
 
     def tensor(dtype, shape, order=None, alignment=16):
         return cute.runtime.make_fake_compact_tensor(

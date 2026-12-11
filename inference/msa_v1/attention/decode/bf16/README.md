@@ -65,6 +65,13 @@ positive integer, and every `seq_lens` entry must be at least Q. Each row must c
 `min(K, local_page + 1)` valid TopK entries. Valid page-table mappings must refer to physical
 pages within the K/V cache.
 
+`plan()` builds the block tables on the GPU and reads no device data back to the host, so it
+does not check these contents; metadata that breaks them gives undefined results. Set
+`MSA_V1_DEBUG_VALIDATE=1` to have `plan()` check the metadata and `run()` check the K/V page
+coverage. The checks synchronize with the host and are skipped during Graph capture; the
+variable is read once at import. Earlier versions ran these checks in every `plan()`; callers
+that rely on the errors set the variable.
+
 ## Runtime requirements
 
 Install the optional dependency with `python -m pip install -e '.[flashinfer]'`

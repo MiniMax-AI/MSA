@@ -48,8 +48,7 @@ BF16/Q8KV8 prefill attention 还保留 SM107 Rubin 路径，由实际设备架�
 
 ## 可选依赖与格式转换
 
-通用 NVFP4 到 E4M3 转换由 `inference.dequant` 提供，包括 dense 转换和仅处理 TopK
-选中页的 sparse K/V 转换。
+NVFP4 到 E4M3 的 dense 转换和仅处理 TopK 选中页的 K/V 转换由 `inference.dequant` 提供。
 
 BF16/Q8KV8 decode attention 使用外部 FlashInfer backend。仓库不分发 FlashInfer 源码或
 cubin；通过 `python -m pip install -e '.[flashinfer]'` 安装固定的

@@ -11,6 +11,8 @@ from functools import lru_cache
 
 import torch
 
+from inference.msa_v1._debug_validate import debug_validate_enabled
+
 _HEAD_DIM = 128
 _PAGE_SIZE = 128
 _DEFAULT_WORKSPACE_BYTES = 256 * 1024 * 1024
@@ -98,7 +100,7 @@ class FlashInferPlan:
     block_tables: torch.Tensor
     sparse_seq_lens: torch.Tensor
     max_sparse_seq_len: int
-    max_source_page: int
+    max_source_page: torch.Tensor
     batch_size: int
     q_len_per_req: int
     total_q: int
@@ -110,32 +112,21 @@ class FlashInferPlan:
     out: torch.Tensor
 
 
-def _build_sparse_metadata(
+def _check_topk_rows(
     topk_indices: torch.Tensor,
     page_table: torch.Tensor,
-    seq_lens: torch.Tensor,
-    *,
-    q_len_per_req: int,
-    num_kv_heads: int,
-) -> tuple[torch.Tensor, torch.Tensor, int]:
-    batch_size = page_table.shape[0]
-    total_q = batch_size * q_len_per_req
-    topk = topk_indices.shape[2]
-    device = topk_indices.device
-    query_in_request = torch.arange(
-        q_len_per_req, device=device, dtype=torch.int64
-    ).repeat(batch_size)
-    query_positions = seq_lens.to(torch.int64).repeat_interleave(q_len_per_req)
-    query_positions = query_positions - q_len_per_req + query_in_request
+    query_positions: torch.Tensor,
+    local_pages: torch.Tensor,
+    valid_count: torch.Tensor,
+    valid_mask: torch.Tensor,
+    slots: torch.Tensor,
+) -> None:
+    """Debug content checks of the TopK rows; each one reads a flag back."""
+    total_q, num_kv_heads, _ = topk_indices.shape
     if bool(torch.any(query_positions < 0).item()):
         raise ValueError("every seq_lens entry must include the full query chunk")
-    local_pages = torch.div(query_positions, _PAGE_SIZE, rounding_mode="floor")
     if bool(torch.any(local_pages >= page_table.shape[1]).item()):
         raise ValueError("page_table does not cover every query local page")
-    valid_count = (local_pages + 1).clamp(max=topk)
-    slots = torch.arange(topk, device=device, dtype=torch.int64).reshape(1, 1, topk)
-    valid_mask = slots < valid_count.reshape(total_q, 1, 1)
-    valid_mask = valid_mask.expand(total_q, num_kv_heads, topk)
     if bool(torch.any(topk_indices[valid_mask] < 0).item()):
         raise ValueError("valid TopK entries must form a non-negative prefix")
     if bool(torch.any(topk_indices[~valid_mask] != -1).item()):
@@ -165,18 +156,62 @@ def _build_sparse_metadata(
     if bool(torch.any(duplicates & valid_pairs & pairs).item()):
         raise ValueError("valid TopK pages must be unique")
 
+
+def _build_sparse_metadata(
+    topk_indices: torch.Tensor,
+    page_table: torch.Tensor,
+    seq_lens: torch.Tensor,
+    *,
+    q_len_per_req: int,
+    num_kv_heads: int,
+) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+    """Expand the TopK rows into per-query block tables on the device.
+
+    Nothing is read back to the host. The content checks run only behind
+    ``MSA_V1_DEBUG_VALIDATE``; rows that break the contract otherwise give
+    undefined results, and the gather from ``page_table`` stays in bounds.
+    """
+    batch_size = page_table.shape[0]
+    total_q = batch_size * q_len_per_req
+    topk = topk_indices.shape[2]
+    device = topk_indices.device
+    query_in_request = torch.arange(
+        q_len_per_req, device=device, dtype=torch.int64
+    ).repeat(batch_size)
+    query_positions = seq_lens.to(torch.int64).repeat_interleave(q_len_per_req)
+    query_positions = query_positions - q_len_per_req + query_in_request
+    local_pages = torch.div(query_positions, _PAGE_SIZE, rounding_mode="floor")
+    valid_count = (local_pages + 1).clamp(max=topk)
+    slots = torch.arange(topk, device=device, dtype=torch.int64).reshape(1, 1, topk)
+    valid_mask = slots < valid_count.reshape(total_q, 1, 1)
+    valid_mask = valid_mask.expand(total_q, num_kv_heads, topk)
+    check = debug_validate_enabled()
+    if check:
+        _check_topk_rows(
+            topk_indices,
+            page_table,
+            query_positions,
+            local_pages,
+            valid_count,
+            valid_mask,
+            slots,
+        )
+
     batch_ids = torch.arange(
         batch_size, device=device, dtype=torch.int64
     ).repeat_interleave(q_len_per_req)
-    logical_pages = topk_indices.clamp_min(0).to(torch.int64)
+    logical_pages = topk_indices.clamp(0, page_table.shape[1] - 1).to(torch.int64)
     flat_page_slots = (
         batch_ids.reshape(total_q, 1, 1) * page_table.shape[1] + logical_pages
     )
     physical_pages = torch.take(page_table, flat_page_slots)
-    if bool(torch.any(physical_pages[valid_mask] < 0).item()):
+    if check and bool(torch.any(physical_pages[valid_mask] < 0).item()):
         raise ValueError(
             "page_table must map every valid TopK entry to a physical page"
         )
+    # Largest physical page the plan reads (-1 without valid entries); only
+    # the debug KV coverage check in run() reads it back.
+    max_source_page = torch.where(valid_mask, physical_pages, -1).amax()
     physical_pages = torch.where(valid_mask, physical_pages, 0)
     block_tables = physical_pages.permute(1, 0, 2).to(torch.int32).contiguous()
     sparse_lens = (
@@ -187,7 +222,7 @@ def _build_sparse_metadata(
     sparse_seq_lens = (
         sparse_lens.reshape(1, total_q).expand(num_kv_heads, total_q).contiguous()
     )
-    return block_tables, sparse_seq_lens, int(physical_pages[valid_mask].max().item())
+    return block_tables, sparse_seq_lens, max_source_page
 
 
 def make_flashinfer_plan(
@@ -201,7 +236,10 @@ def make_flashinfer_plan(
     sm_scale: float,
     workspace_buffer: torch.Tensor | None = None,
 ) -> FlashInferPlan:
-    """Validate sparse rows and allocate state owned only by the caller."""
+    """Build the sparse rows on the device and allocate caller-owned state.
+
+    Reads no device tensor back to the host; see ``_build_sparse_metadata``.
+    """
     if torch.cuda.get_device_capability(topk_indices.device) not in {(10, 0), (10, 3)}:
         raise ValueError("FlashInfer sparse decode requires SM100 or SM103")
     load_backend()
@@ -273,8 +311,6 @@ def run_flashinfer(
         ("out", out),
     ):
         check_alignment(tensor, name=name)
-    if k_cache.shape[0] <= state.max_source_page:
-        raise ValueError("KV cache does not cover every planned physical page")
     return load_backend().run(
         q,
         (k_cache, v_cache),

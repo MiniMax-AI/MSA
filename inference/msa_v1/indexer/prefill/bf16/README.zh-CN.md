@@ -110,7 +110,7 @@ Q 仍为 BF16 `[total_q,H,128]`。K 为 BF16 `[physical_pages,1,page_size // poo
 ## 运行约束
 
 - 仅支持 SM100/SM103 和 paged K cache。
-- 要求 `nvidia-cutlass-dsl[cu13]>=4.5.2`；升级 DSL 后需要重新构建编译缓存。
+- 要求 `nvidia-cutlass-dsl[cu13]>=4.5.2`（推荐 4.8.1）；升级 DSL 后需要重新构建编译缓存。
 - Logical page 可以离散、无序。
 - `plan()` 必须在 CUDA Graph capture 外调用；首次 `run()` 也必须在 capture 外完成。
 - Q/K、metadata、workspace 和输出必须位于同一 CUDA device，并满足接口校验的 shape、

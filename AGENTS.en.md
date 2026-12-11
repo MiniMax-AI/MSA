@@ -5,7 +5,7 @@ file is its English companion and must be updated with it.
 
 ## Paths and scope
 
-- The public `nv_dev` branch contains only MSA v1 training, inference, and required dependencies;
+- The public `nv_dev` branch contains only MSA v1 training and inference, M3.1 High-TPS, and required dependencies;
   do not import other model implementations or development-repository history.
 - Repository paths in this document are relative to the repository root;
   Markdown links are relative to the containing document.

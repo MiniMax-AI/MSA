@@ -96,7 +96,7 @@ class M3IndexerLseSm100:
     ) -> cutlass.Float32:
         stat_iter = mStat.iterator + cute.crd2idx(
             (
-                tile_storage_idx,
+                cutlass.Int64(tile_storage_idx),
                 cutlass.Int32(0),
                 cutlass.Int32(0),
             ),

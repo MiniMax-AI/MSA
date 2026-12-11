@@ -2,7 +2,7 @@ MiniMax Sparse Attention
 Copyright (c) 2026 MiniMax
 
 This product includes software developed by third parties. See the
-third-party license sections of README.md and README.en.md for bundled
+third-party license sections of README.md and README.zh-CN.md for bundled
 components and license summaries; runtime dependencies are declared in
 pyproject.toml. The authoritative license text for each third-party component is shipped
 with that component itself (vendored source headers, the LICENSE file
@@ -123,6 +123,14 @@ Attribution: Retained from the upstream MiniMax Sparse Attention NOTICE
              for co-authored TensorRT-LLM indexerTopK-derived work.
 Full text:  https://www.apache.org/licenses/LICENSE-2.0
 
+SGLang — Apache License 2.0
+
+Copyright 2026 SGLang contributors.
+The MSA v1 composed attention postprocessing code in
+inference/high_tps/msa_v1/csrc/deprecated/attention_composed_subgraph/postprocess.cu
+adapts SGLang Q/K normalization, RoPE and NVFP4 cache handling. The source
+retains its license and attribution.
+
 --------------------------------------------------------------------------------
 FlashAttention — BSD-3-Clause
 --------------------------------------------------------------------------------
@@ -180,7 +188,7 @@ Runtime dependencies (installed via pip, not vendored)
 For runtime dependencies, the authoritative license text is distributed
 with each installed package; consult `pip show <pkg>` for the license
 metadata. Dependency declarations are in pyproject.toml; license summaries
-are in the third-party license sections of README.md and README.en.md.
+are in the third-party license sections of README.md and README.zh-CN.md.
 
 ================================================================================
 Trademarks

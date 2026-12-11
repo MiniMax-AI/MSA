@@ -87,8 +87,7 @@ All inputs must reside on the same CUDA device. Q and metadata must be contiguou
 - For query `q_idx`, the local page is `(seq_lens[b] - Q + q_idx) // 128`.
 - Historical pages may map to scattered and unordered physical pages.
 - Call `plan()` outside CUDA Graph capture.
-- Toolchains that support QMUL4 use it automatically; otherwise the exact FP16 fallback
-  supported by CUDA Toolkit 12.9 is selected. Callers do not choose the backend.
+- CUDA Toolkit 13.4 or newer is required. The operator probes the toolkit and selects QMUL4 or the exact FP16 fallback automatically.
 
 `num_index_heads` accepts only 1/2/4; the default is 1. Heads independently select historical pages and share the single-head K cache. H=1 also requires four-dimensional Q and returns a three-dimensional output. Preallocated `out` must be contiguous int32 on the same device with shape `[H,B*Q,16]`.
 

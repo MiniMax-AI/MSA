@@ -65,7 +65,7 @@ H=1 retains the same four-dimensional input and three-dimensional output convent
 ## Runtime requirements
 
 The implementation targets GB200/B200 (SM100) and GB300/B300 (SM103), with
-`nvidia-cutlass-dsl[cu13]>=4.5.2`. Different Q/H configurations may require compilation;
+`nvidia-cutlass-dsl[cu13]>=4.5.2` (4.8.1 recommended). Different Q/H configurations may require compilation;
 warm up the configurations needed by your application before Graph capture.
 
 The output is head-major. Attention adapters expecting `[B*Q,H,16]` require an explicit

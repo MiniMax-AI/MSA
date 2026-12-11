@@ -2,17 +2,16 @@
 
 [English](README.md)
 
-## 1. 概述
+MiniMax Sparse Attention（MSA）为每个 query 选择 TopK block，并在选中的 block 上计算注意力。
+本仓库提供 MSA v1 和 M3.1 High-TPS。[算法论文](https://github.com/MiniMax-AI/MSA/blob/d86bfc80135674a338550c348b32e1e6b0f27218/docs/MiniMaxSparseAttention.pdf)
 
-MiniMax Sparse Attention（MSA）通过 Indexer 为每个 query 选择 TopK blocks，
-再由 Sparse Attention 在选中的 blocks 上计算注意力。本分支提供 MSA v1 的
-训练和推理算子，面向 NVIDIA Blackwell GPU，覆盖 BF16、FP8 E4M3 和 NVFP4 数据路径。
-算法参考：[MiniMax Sparse Attention 论文](docs/MiniMaxSparseAttention.pdf)。
+[MSA v1](#msa-v1) · [M3.1 High-TPS](#m31-high-tps) · [安装](#系统要求与安装)
 
-训练包为 `msa_v1`，推理包为 `inference.msa_v1`，量化格式转换由 `inference.dequant`
-提供。训练和推理使用各自的数据布局与公开接口；具体支持范围如下。
+## MSA v1
 
-### 1.1 训练算子
+训练使用 `msa_v1`，推理使用 `inference.msa_v1`，量化格式转换使用 `inference.dequant`。
+
+### MSA v1 训练算子
 
 | 算子 | 主要输入 | 输出 | 支持范围 |
 | --- | --- | --- | --- |
@@ -25,9 +24,9 @@ MiniMax Sparse Attention（MSA）通过 Indexer 为每个 query 选择 TopK bloc
 
 LSE 可按接口选项返回；上表不表示每次调用都返回 LSE。
 训练 Attention 的公开配置为 head dimension=128、64 个 Q heads、4 个 KV heads，
-block size=128、TopK=16。调用入口见[训练接口](#31-msa-v1-训练)。
+block size=128、TopK=16。调用入口见[训练接口](#msa-v1-训练)。
 
-### 1.2 推理算子
+### MSA v1 推理算子
 
 | 算子 | 支持的输入格式 | 输出 | 用途与约束 |
 | --- | --- | --- | --- |
@@ -37,10 +36,10 @@ block size=128、TopK=16。调用入口见[训练接口](#31-msa-v1-训练)。
 | Decode Indexer（含 TopK） | BF16 Q/K；FP8 E4M3 Q/K；FP8 E4M3 Q + NVFP4 K | INT32 logical page indices | 1/2/4 个本地 index heads，每请求 1–16 个 query |
 | NVFP4 → FP8 转换 | Packed E2M1 数据 + E4M3 scale | FP8 E4M3 数据 | Dense 转换或仅转换 TopK 选中的 paged K/V |
 
-各算子的 package 路径见[推理接口](#32-msa-v1-推理)，shape、scale、分页和
+各算子的 package 路径见[推理接口](#msa-v1-推理)，shape、scale、分页和
 CUDA Graph 契约见[推理算子文档](inference/msa_v1/README.zh-CN.md)及其链接的各算子 README。
 
-### 1.3 数据类型说明
+### 数据类型说明
 
 - **BF16**：`torch.bfloat16`。
 - **FP8 E4M3**：`torch.float8_e4m3fn`；本文的 Q8/K8/V8 表示浮点 FP8，不是 INT8。
@@ -53,96 +52,7 @@ CUDA Graph 契约见[推理算子文档](inference/msa_v1/README.zh-CN.md)及其
 所有 varlen 接口都使用真实长度 metadata；TopK 的有效项保持离散无序语义，
 最后一个有效 block 为 local block。
 
-## 2. 系统要求与安装
-
-| GPU | Architecture | 状态 |
-| --- | --- | --- |
-| NVIDIA GB200/B200 | SM100 | 支持 |
-| NVIDIA GB300/B300 | SM103 | 支持 |
-
-仓库的 Blackwell kernel 覆盖 B200/SM100 与 B300/SM103，包括 inference 和 training。
-运行时按设备架构选择兼容实现；各算子既有的 dtype、shape 和数据契约仍适用。
-
-本项目的 CuTe DSL 最低版本要求为：
-
-```text
-nvidia-cutlass-dsl[cu13]>=4.5.2
-```
-
-安装项目：
-
-```bash
-python -m pip install /path/to/minimax_msa-0.1.0rc1-py3-none-any.whl
-python -c 'from importlib.metadata import version; print(version("minimax-msa"))'
-python -m pip check
-```
-
-本分支的 `minimax-msa` 包含 MSA v1 训练和推理，发行版本独立于 `msa_v1` 算子名称。
-首份 wheel 是候选版；这些说明不表示它已经发布到 PyPI。它不替代旧的
-`fmha_sm100` 发行包，也不承诺兼容旧包的 import 路径。下文所列现有公开 import 保持不变。
-
-wheel 自带运行时 JIT 源码、模板和固定版本的 CUTLASS 头文件。安装时不编译 kernel；
-C++ JIT 路径首次运行仍需要 Linux、带 `nvcc` 的兼容 CUDA Toolkit 和支持 C++20 的
-宿主编译器。文件名中的 `py3-none-any` 描述 Python/源码载荷，不表示支持任意操作系统
-或 GPU。仅有驱动的 runtime 镜像不足以运行 C++ JIT。安装目录可以只读，编译缓存目录
-必须可写。MSA v1 attention 的 AOT 路径在冷缓存首次编译时需要
-`FMHA_SM100_ALLOW_JIT=1`；已有的预热 AOT-only 用法保持不变。
-
-开发时使用 editable 安装，先初始化固定版本的依赖：
-
-```bash
-git submodule update --init third_party/cutlass
-python -m pip install -e ".[test]"
-```
-
-升级 DSL 后需要重新构建 AOT 产物，
-不得跨 DSL 或 CUDA backend 版本复用编译缓存。本项目默认安装 cu13 backend，
-包括 CuTe DSL 4.5.2。可用以下命令安装并核验实际加载版本：
-
-```bash
-python -m pip install "nvidia-cutlass-dsl[cu13]>=4.5.2"
-python -c 'import cutlass; print(cutlass.__version__, cutlass.CUDA_VERSION)'
-```
-
-固定使用 4.5.2 时，若核验仍显示 CUDA 12.9，需最后重新安装同版本 cu13 wheel：
-
-```bash
-python -m pip install --force-reinstall --no-deps "nvidia-cutlass-dsl-libs-cu13==4.5.2"
-python -c 'import cutlass; print(cutlass.__version__, cutlass.CUDA_VERSION)'
-```
-
-Q8KV4 C++ 算子使用标准的 `CUDA_HOME`、`CUTLASS_ROOT` 和 `TORCH_EXTENSIONS_DIR`
-配置。运行时 JIT 始终根据输入 tensor 所在的 CUDA device 选择 `sm_100a` 或
-`sm_103a`；无 tensor 的 AOT/离线构建使用 `MM_SPARSE_TARGET_ARCH=100a|103a` 指定
-目标（默认 `103a`）。`TORCH_CUDA_ARCH_LIST` 只由内部编译流程设置，不作为运行时
-架构选择接口。Q8KV4 Decode Attention、Decode Indexer 和共享 dequant 支持 CUDA
-Toolkit 12.9 或更高版本；工具链支持 QMUL4 时使用该路径，否则自动使用精确
-fallback。Q8KV4 Prefill Attention 要求 CUDA Toolkit 13.4 或更高版本。
-
-BF16 和 Q8KV8 sparse decode 通过可选的外部 FlashInfer TRTLLM-GEN backend 提供。本仓库不包含
-FlashInfer 源码或 cubin；使用 `python -m pip install -e '.[flashinfer]'` 安装
-`flashinfer-python==0.6.17`。Q8KV4 decode 使用原生 CUTLASS C++；三种 decode attention
-均支持 B200/B300 上的 GQA=8/16 和 BF16 输出，按实际 `Hq/Hkv` 选择实现。
-Q8KV4 decode 另保留 SM107 的 GQA=16 支持，需要 CUDA Toolkit 13.5 或更新版本。
-
-Rubin（SM107）保留 BF16/Q8KV8 prefill attention、Q8KV8 prefill indexer 和 Q8KV4 decode attention 路径，
-通过输入 tensor 所在设备自动选择；具体依赖和限制见各算子 README。其余算子不据此声明 Rubin 支持。
-
-### 模块命名迁移
-
-公开 API 和签名保持不变。改名的内部模块在整个 `0.1.x` 保留旧 import 路径，新旧路径指向
-同一实现和状态。已有验收与 benchmark 命令通过兼容入口继续可用。
-完整路径映射见 [module-renames.json](release/module-renames.json)。
-CSR builder 已移至 `k2q_csr_builder.py`；在整个 `0.1.x`，仍可从 `prepare_k2q_csr`
-导入 `SparseK2qCsrBuilderSm100`，并获得同一个类。
-
-改名会改变 AOT 缓存使用的源码指纹。升级后首次使用需要重新编译，上线前应预热实际模型
-路径。使用可写缓存，不要强行复用旧源码指纹的产物。回滚时安装上一已验收 wheel 及其对应
-依赖环境。
-
-## 3. 主要接口
-
-### 3.1 MSA v1 训练
+### MSA v1 训练
 
 ```python
 from msa_v1 import attention, indexer, indexer_tree, kl
@@ -208,7 +118,7 @@ QAT/FP8 路径及 decode 使用硬件 exp2，普通 BF16 路径保留原有模�
 Tree Indexer 的用法见
 [`training/msa_v1/indexer_tree/tree_indexer_usage.md`](training/msa_v1/indexer_tree/tree_indexer_usage.md)。
 
-### 3.2 MSA v1 推理
+### MSA v1 推理
 
 Cache 数据的最后一个存储维度（dim）须连续。Q8KV4 scale 须页内连续。
 详见 [cache 布局要求](inference/msa_v1/README.zh-CN.md#cache-view)。
@@ -257,22 +167,118 @@ out = wrapper.run(
 
 各算子的 shape、dtype、TopK/page 契约和可选参数见对应目录的 README。
 
-## 4. 正确性测试
+## M3.1 High-TPS
+
+| 功能 | 入口 | 支持范围 |
+| --- | --- | --- |
+| Attention、MoE 与整层 | [high_tps](inference/high_tps/msa_v1/README.zh-CN.md) | DP2×TP4 使用的 non-mega 与单 kernel TP4 Attention（每组 1–32 个请求）、DP2×TP8 MoE 与 8 卡整层（每次调用 1–64 个请求）；已弃用的 TP4/TP8 路径保留用于对比；按 backend 检查 Q 与拓扑约束 |
+| DSpark draft backbone | [mega_draft](inference/high_tps/msa_v1/mega_draft/README.zh-CN.md) | TP4、单请求 7 行，embedding + 5 层 decoder + final norm；不含 draft head |
+
+MSA v1 的 high_tps 与 draft 当前面向 SM100/SM103；各路径的运行验证范围见对应文档。
+draft 的已有运行验证覆盖 SM103，SM100 仅做编译验证；本目录不支持 SM107。
+
+## 系统要求与安装
+
+| GPU | Architecture | 状态 |
+| --- | --- | --- |
+| NVIDIA GB200/B200 | SM100 | 支持 |
+| NVIDIA GB300/B300 | SM103 | 支持 |
+
+CUDA Toolkit（`nvcc`）最低要求为 **13.4**。SM107 上的 MSA v1 Q8KV4 decode attention 要求 **13.5** 或更高版本。
+
+MSA v1 保留以下 CuTe DSL 最低版本要求：
+
+```text
+nvidia-cutlass-dsl[cu13]>=4.5.2
+```
+
+安装项目：
+
+```bash
+python -m pip install "/path/to/minimax_msa-0.1.0rc1-py3-none-any.whl"
+python -c 'from importlib.metadata import version; print(version("minimax-msa"))'
+python -m pip check
+```
+
+`minimax-msa` 同时包含训练和推理，发行版本独立于 `msa_v1` 算子名称。
+首份 wheel 是候选版；这些说明不表示它已经发布到 PyPI。它不替代旧的
+`fmha_sm100` 发行包，也不承诺兼容旧包的 import 路径。下文所列现有公开 import 保持不变。
+
+wheel 自带运行时 JIT 源码、模板和固定版本的 CUTLASS 头文件。安装时不编译 kernel；
+C++ JIT 路径首次运行仍需要 Linux、带 `nvcc` 的兼容 CUDA Toolkit 和支持 C++20 的
+宿主编译器。文件名中的 `py3-none-any` 描述 Python/源码载荷，不表示支持任意操作系统
+或 GPU。仅有驱动的 runtime 镜像不足以运行 C++ JIT。安装目录可以只读，编译缓存目录
+必须可写。MSA v1 attention 的 AOT 路径在冷缓存首次编译时需要
+`FMHA_SM100_ALLOW_JIT=1`；已有的预热 AOT-only 用法保持不变。
+
+开发时使用 editable 安装，先初始化固定版本的依赖：
+
+```bash
+git submodule update --init third_party/cutlass
+python -m pip install -e ".[test]"
+```
+
+升级 DSL 后需要重新构建 AOT 产物，
+不得跨 DSL 或 CUDA backend 版本复用编译缓存。本项目默认安装 cu13 backend，
+可用以下命令安装并核验实际加载版本：
+
+```bash
+python -m pip install "nvidia-cutlass-dsl[cu13]==4.8.1"
+python -c 'import cutlass; print(cutlass.__version__, cutlass.CUDA_VERSION)'
+```
+
+Q8KV4 C++ 算子使用标准的 `CUDA_HOME`、`CUTLASS_ROOT` 和 `TORCH_EXTENSIONS_DIR`
+配置。运行时 JIT 根据输入张量所在设备选择架构。Blackwell 目标为 `sm_100a` 和 `sm_103a`。
+MSA v1 Q8KV4 decode attention 还支持 `sm_107a`，要求 GQA=16 和 CUDA Toolkit 13.5 或更高版本。
+无输入张量的离线构建可用 `MM_SPARSE_TARGET_ARCH` 指定 `100a`、`103a`，该 decode attention 也可指定 `107a`。
+未设置时使用可见 GPU 的架构，无可见 GPU 时默认 `103a`。`TORCH_CUDA_ARCH_LIST` 由编译流程内部设置。
+Q8KV4 Decode Attention 和 Decode Indexer 会检测工具链对 QMUL4 的支持，并据此选择 QMUL4 或精确的 FP16 路径。
+
+BF16 和 Q8KV8 sparse decode 通过可选的外部 FlashInfer TRTLLM-GEN backend 提供。本仓库不包含
+FlashInfer 源码或 cubin；使用 `python -m pip install -e '.[flashinfer]'` 安装
+`flashinfer-python==0.6.17`。Q8KV4 decode 使用原生 CUTLASS C++；三种 decode attention
+均支持 B200/B300 上的 GQA=8/16 和 BF16 输出，按实际 `Hq/Hkv` 选择实现。
+Q8KV4 decode 另保留 SM107 的 GQA=16 支持，需要 CUDA Toolkit 13.5 或更新版本。
+
+Rubin（SM107）保留 BF16/Q8KV8 prefill attention、Q8KV8 prefill indexer 和 Q8KV4 decode attention 路径，
+通过输入 tensor 所在设备自动选择；具体依赖和限制见各算子 README。其余算子不据此声明 Rubin 支持。
+
+### 模块命名迁移
+
+[module-renames.json](release/module-renames.json) 中的兼容别名在整个 `0.1.x` 保留。
+MSA v1 mega MoE 的 kernel 名称变更见 [mega MoE README](inference/high_tps/msa_v1/mega_moe/README.zh-CN.md)。
+CSR builder 已移至 `k2q_csr_builder.py`；在整个 `0.1.x`，仍可从 `prepare_k2q_csr`
+导入 `SparseK2qCsrBuilderSm100`，并获得同一个类。
+
+改名会改变 AOT 缓存使用的源码指纹。升级后首次使用需要重新编译，上线前应预热实际模型
+路径。使用可写缓存，不要强行复用旧源码指纹的产物。回滚时安装上一已验收 wheel 及其对应
+依赖环境。
+
+## 正确性测试
 
 在仓库根目录运行。设置 `FMHA_SM100_ALLOW_JIT=1` 允许首次编译；首次编译不计入 kernel 执行耗时。
+
+MSA v1 与软件包检查：
 
 ```bash
 export FMHA_SM100_ALLOW_JIT=1
 python -m pytest tests/test_package_layout.py tests/test_training_workloads.py -q
 python -m pytest tests/training/msa_v1/cute -q -s --msa-v1-suite=smoke
 python -m pytest tests/training/msa_v1/cute -q -s --msa-v1-suite=full
-python -m pytest tests/inference -q -s --msa-inference-suite=smoke
-python -m pytest tests/inference -q -s --msa-inference-suite=full
+python -m pytest tests/inference/msa_v1 -q -s --msa-inference-suite=smoke
+python -m pytest tests/inference/msa_v1 -q -s --msa-inference-suite=full
 ```
 
-## 5. Benchmark
+共享的反量化测试和 Blackwell 编译检查可单独运行。
 
-### 5.1 数据集与 workload
+```bash
+python -m pytest tests/inference/dequant -q
+python -m pytest tests/inference/test_blackwell_compile.py -q
+```
+
+## Benchmark
+
+### 数据集与 workload
 
 | 场景 | 数据来源 | Benchmark 范围 |
 | --- | --- | --- |
@@ -291,7 +297,7 @@ Indexer 可通过 `--query-length` 选择 Q=1–16，通过 `--num-index-heads` 
 共 12 个 case，单独报告延迟。
 这些数据不包含 tensor payload 或原始业务数据。
 
-### 5.2 运行示例
+### 运行示例
 
 在仓库根目录运行，先按上节说明启用首次 JIT 编译。训练快速检查：
 
@@ -321,7 +327,7 @@ python -m benchmarks.inference.msa_v1.indexer.decode.q8kv8.benchmark \
 按 decode/prefill 与 dtype 选择对应入口。训练的完整用法见
 [训练 benchmark](benchmarks/training/msa_v1/README.zh-CN.md)。
 
-### 5.3 计时口径
+### 计时口径
 
 输入构造、编译、plan 和 warmup 不计入 benchmark 指标。推理计时覆盖 CUDA Graph 内公开
 `run()` 的完整 E2E 路径；Indexer 包含评分计算与 TopK。Prefill 通过不相交 tensor
@@ -333,7 +339,11 @@ Prefill 的每张 Graph 调用次数由 tensor slots 决定，不固定为 120�
 上述推理 Indexer 入口支持 `--baseline <baseline.json>`，用于比较相同 workload 的
 E2E 性能。示例将结果保存至 Git 忽略的 `agent/` 目录；可通过 `--out` 选择输出路径。
 
-## 6. 第三方许可证
+## 致谢
+
+感谢 [FlashAttention](https://github.com/Dao-AILab/flash-attention/tree/145b1010051dbfd4bdc41a0ae55d495b08d7a458) 和 [CUTLASS](https://github.com/NVIDIA/cutlass/tree/dc45f979ae336a235da1676b311f35efeb30149a) 团队的开源工作，为 MSA 的实现奠定了基础。
+
+## 第三方许可证
 
 本仓库使用 [MIT 许可证](LICENSE)。第三方来源与许可证声明见 [NOTICE](NOTICE)；
 原有源码头部的版权及许可证不变。CUTLASS 子模块位于 `third_party/cutlass`（BSD-3-Clause）。

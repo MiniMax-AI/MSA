@@ -149,15 +149,19 @@ def cuda_version() -> tuple[int, int]:
 
 
 def require_cuda_version(
-    minimum: tuple[int, int],
+    minimum: tuple[int, int] = (13, 4),
     *,
     component: str,
+    toolkit_root: Path | None = None,
 ) -> tuple[int, int]:
-    version = cuda_version()
+    root = cuda_home() if toolkit_root is None else toolkit_root
+    version = cuda_version() if toolkit_root is None else _nvcc_version(root)
+    if version is None:
+        raise RuntimeError(f"Unable to determine NVCC version under {root}")
     if version < minimum:
         raise RuntimeError(
             f"{component} requires CUDA Toolkit {minimum[0]}.{minimum[1]} or "
-            f"newer; selected {cuda_home()} reports {version[0]}.{version[1]}"
+            f"newer; selected {root} reports {version[0]}.{version[1]}"
         )
     return version
 

@@ -1,4 +1,4 @@
-"""Focused score generators and the PR #23 quantization-accuracy gate."""
+"""Score generators and accuracy checks for quantized TopK selection."""
 
 from __future__ import annotations
 
@@ -100,7 +100,7 @@ def assert_quantized_topk_contract(
     lengths: np.ndarray,
     actual: np.ndarray,
 ) -> None:
-    """Apply the original PR's 1.5-step gate and exact structural checks."""
+    """Check the output structure and allow 1.5 quantization steps of score error."""
 
     expected = exact_forced_tail_reference(scores, lengths)
     assert actual.shape == expected.shape

@@ -30,6 +30,7 @@ def main():
             "inference.msa_v1.attention.prefill.q8kv4",
             "inference.msa_v1.attention.decode.q8kv4",
             "inference.dequant",
+            "inference.high_tps.msa_v1",
         ]
     for name in modules:
         module = importlib.import_module(name)

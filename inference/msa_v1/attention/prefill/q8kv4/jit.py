@@ -35,10 +35,7 @@ _TEMPLATES = _CSRC / "templates"
 
 @lru_cache(maxsize=1)
 def _cuda_version() -> tuple[int, int]:
-    return require_cuda_version(
-        (13, 4),
-        component="Q8KV4 prefill attention with QMUL4",
-    )
+    return require_cuda_version(component="Q8KV4 prefill attention with QMUL4")
 
 
 @cache

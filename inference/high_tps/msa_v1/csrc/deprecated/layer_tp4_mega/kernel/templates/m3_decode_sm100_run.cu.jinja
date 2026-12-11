@@ -1,0 +1,272 @@
+#include "deprecated/common/kernel/include/m3_decode_sm100_params.hpp"
+#include "deprecated/common/kernel/include/tvm_ffi_utils.hpp"
+
+using tvm::ffi::Optional;
+
+extern cudaError_t {{ func_name }}(const M3DecodeMegaKernelParams& p);
+
+void M3DecodeVariantRun_{{ variant_name }}(ffi::TensorView q, ffi::TensorView k,
+                    ffi::TensorView v, ffi::TensorView kv_segment_lens,
+                    ffi::TensorView o,
+                    ffi::TensorView o_sf,
+                    double sm_scale, double scale_q, double scale_k, double scale_v,
+                    double o_scale,
+                    ffi::TensorView kv_indices,
+                    int64_t kv_page_stride,
+                    Optional<ffi::TensorView> maybe_kv_block_indexes,
+                    ffi::TensorView k_scale,
+                    ffi::TensorView v_scale,
+                    ffi::TensorView output_projection_weight,
+                    ffi::TensorView output_projection_weight_sf,
+                    ffi::TensorView output_projection_barrier,
+                    int64_t tp_unicast_ptr,
+                    int64_t tp_multicast_ptr,
+                    int64_t tp_rank,
+                    ffi::TensorView residual_in,
+                    ffi::TensorView residual_out,
+                    ffi::TensorView post_attention_norm,
+                    ffi::TensorView rms_weight,
+                    ffi::TensorView shared_activation,
+                    ffi::TensorView shared_activation_sf,
+                    ffi::TensorView shared_fc1_weight,
+                    ffi::TensorView shared_fc1_weight_sf,
+                    ffi::TensorView shared_mid,
+                    ffi::TensorView shared_fc2_weight,
+                    ffi::TensorView shared_fc2_weight_sf,
+                    ffi::TensorView router_weight,
+                    ffi::TensorView router_correction_bias,
+                    ffi::TensorView router_topk_idx,
+                    ffi::TensorView router_topk_weight,
+                    ffi::TensorView routed_active_expert_count,
+                    ffi::TensorView routed_route_count,
+                    ffi::TensorView routed_active_expert_ids,
+                    ffi::TensorView routed_expert_route_offsets,
+                    ffi::TensorView routed_route_token_ids,
+                    ffi::TensorView routed_route_topk_ids,
+                    ffi::TensorView routed_route_expert_ids,
+                    ffi::TensorView routed_route_active_slots,
+                    ffi::TensorView routed_route_scales,
+                    ffi::TensorView routed_activation,
+                    ffi::TensorView routed_activation_sf,
+                    ffi::TensorView routed_fc1_weight,
+                    ffi::TensorView routed_fc1_weight_sf,
+                    ffi::TensorView routed_fc1_alpha,
+                    ffi::TensorView routed_mid,
+                    ffi::TensorView routed_mid_sf,
+                    ffi::TensorView routed_fc2_weight,
+                    ffi::TensorView routed_fc2_weight_sf,
+                    ffi::TensorView routed_fc2_alpha,
+                    Optional<ffi::TensorView> maybe_indexer_q,
+                    Optional<ffi::TensorView> maybe_indexer_k,
+                    Optional<ffi::TensorView> maybe_indexer_k_scale,
+                    Optional<ffi::TensorView> maybe_indexer_page_table,
+                    Optional<ffi::TensorView> maybe_attention_projection_input_norm_weight,
+                    Optional<ffi::TensorView> maybe_attention_projection_weight,
+                    Optional<ffi::TensorView> maybe_attention_projection_weight_sf,
+                    Optional<ffi::TensorView> maybe_attention_projection_workspace_data,
+                    Optional<ffi::TensorView> maybe_attention_projection_workspace_scale,
+                    Optional<ffi::TensorView> maybe_attention_projection_grid_epoch,
+                    Optional<ffi::TensorView> maybe_attention_projection_special_partial,
+                    Optional<ffi::TensorView> maybe_attention_projection_special_epochs,
+                    Optional<ffi::TensorView> maybe_attention_projection_positions,
+                    Optional<ffi::TensorView> maybe_attention_projection_slot_mapping,
+                    Optional<ffi::TensorView> maybe_attention_projection_q_norm_weight,
+                    Optional<ffi::TensorView> maybe_attention_projection_k_norm_weight,
+                    Optional<ffi::TensorView> maybe_attention_projection_qi_norm_weight,
+                    Optional<ffi::TensorView> maybe_attention_projection_ki_norm_weight,
+                    Optional<ffi::TensorView> maybe_attention_projection_cos_sin_cache,
+                    double attention_projection_input_norm_eps,
+                    double attention_projection_post_norm_eps,
+                    double attention_projection_ki_dequant_scale,
+                    int64_t logical_q_len,
+                    int64_t wait_timeout_ns,
+                    double rms_eps,
+                    bool use_uniform_full_page_kv_len,
+                    int64_t stream_ptr) {
+  int head_dim_qk = q.size(2);
+  int head_dim_vo = head_dim_qk;
+  int num_qo_heads = q.size(1);
+  int num_kv_heads = k.size(1);
+  void* o_ptr = o.data_ptr();
+  void* o_sf_ptr = o_sf.data_ptr();
+  int* kv_block_indexes_ptr = maybe_kv_block_indexes.has_value()
+                                  ? static_cast<int*>(maybe_kv_block_indexes.value().data_ptr())
+                                  : nullptr;
+  const cudaStream_t stream = reinterpret_cast<cudaStream_t>(stream_ptr);
+
+  M3DecodeMegaKernelParams params{};
+  params.q_ptr = q.data_ptr();
+  params.k_ptr = k.data_ptr();
+  params.v_ptr = v.data_ptr();
+  params.kv_segment_lens_ptr = use_uniform_full_page_kv_len
+                                   ? nullptr
+                                   : static_cast<int*>(kv_segment_lens.data_ptr());
+  params.o_direct_ptr = o_ptr;
+  params.o_sf_ptr = o_sf_ptr;
+  params.sm_scale = sm_scale;
+  params.scale_q = scale_q;
+  params.scale_k = scale_k;
+  params.scale_v = scale_v;
+  params.o_scale = o_scale;
+  params.num_qo_heads = num_qo_heads / 16;
+  params.num_kv_heads = num_kv_heads;
+  params.num_qo_heads_orig = num_qo_heads;
+  params.head_dim_qk = head_dim_qk;
+  params.head_dim_vo = head_dim_vo;
+  params.q_stride_n = q.stride(0);
+  params.q_stride_h = q.stride(1);
+  params.k_stride_n = k.stride(0);
+  params.k_stride_h = k.stride(1);
+  params.v_stride_n = v.stride(0);
+  params.v_stride_h = v.stride(1);
+  params.batch_size = kv_segment_lens.size(0);
+  params.total_qo_len = q.size(0) * 16;
+  params.total_qo_len_orig = q.size(0);
+  params.stream = stream;
+  params.kv_indices_ptr = static_cast<int*>(kv_indices.data_ptr());
+  params.kv_page_stride = static_cast<int>(kv_page_stride);
+  params.total_page_num = k.size(0);
+  params.kv_block_indexes_ptr = kv_block_indexes_ptr;
+  params.kv_block_num = maybe_kv_block_indexes.has_value()
+                            ? static_cast<int>(maybe_kv_block_indexes.value().size(2))
+                            : (maybe_indexer_q.has_value() ? 16 : 0);
+  params.indexer_q_ptr = maybe_indexer_q.has_value()
+                             ? maybe_indexer_q.value().data_ptr()
+                             : nullptr;
+  params.indexer_k_ptr = maybe_indexer_k.has_value()
+                             ? maybe_indexer_k.value().data_ptr()
+                             : nullptr;
+  params.indexer_k_scale_ptr = maybe_indexer_k_scale.has_value()
+                                   ? maybe_indexer_k_scale.value().data_ptr()
+                                   : nullptr;
+  // Cache tensors are byte-element views, so stride(0) is the physical page stride in bytes.
+  params.indexer_k_page_stride =
+      maybe_indexer_k.has_value() ? maybe_indexer_k.value().stride(0) : 0;
+  params.indexer_k_scale_page_stride =
+      maybe_indexer_k_scale.has_value() ? maybe_indexer_k_scale.value().stride(0) : 0;
+  params.indexer_page_table_ptr = maybe_indexer_page_table.has_value()
+                                      ? static_cast<int*>(
+                                            maybe_indexer_page_table.value().data_ptr())
+                                      : nullptr;
+  params.attention_projection_input_norm_weight_ptr =
+      maybe_attention_projection_input_norm_weight.has_value()
+          ? maybe_attention_projection_input_norm_weight.value().data_ptr()
+          : nullptr;
+  params.attention_projection_w_ptr = maybe_attention_projection_weight.has_value()
+                              ? maybe_attention_projection_weight.value().data_ptr()
+                              : nullptr;
+  params.attention_projection_w_sf_ptr = maybe_attention_projection_weight_sf.has_value()
+                                 ? maybe_attention_projection_weight_sf.value().data_ptr()
+                                 : nullptr;
+  params.attention_projection_workspace_data_ptr =
+      maybe_attention_projection_workspace_data.has_value()
+          ? maybe_attention_projection_workspace_data.value().data_ptr()
+          : nullptr;
+  params.attention_projection_workspace_scale_ptr =
+      maybe_attention_projection_workspace_scale.has_value()
+          ? maybe_attention_projection_workspace_scale.value().data_ptr()
+          : nullptr;
+  params.attention_projection_grid_epoch_ptr = maybe_attention_projection_grid_epoch.has_value()
+                                       ? maybe_attention_projection_grid_epoch.value().data_ptr()
+                                       : nullptr;
+  params.attention_projection_special_partial_ptr =
+      maybe_attention_projection_special_partial.has_value()
+          ? maybe_attention_projection_special_partial.value().data_ptr()
+          : nullptr;
+  params.attention_projection_special_epochs_ptr =
+      maybe_attention_projection_special_epochs.has_value()
+          ? maybe_attention_projection_special_epochs.value().data_ptr()
+          : nullptr;
+  params.attention_projection_positions_ptr = maybe_attention_projection_positions.has_value()
+                                      ? maybe_attention_projection_positions.value().data_ptr()
+                                      : nullptr;
+  params.attention_projection_slot_mapping_ptr =
+      maybe_attention_projection_slot_mapping.has_value()
+          ? maybe_attention_projection_slot_mapping.value().data_ptr()
+          : nullptr;
+  params.attention_projection_q_norm_weight_ptr =
+      maybe_attention_projection_q_norm_weight.has_value()
+          ? maybe_attention_projection_q_norm_weight.value().data_ptr()
+          : nullptr;
+  params.attention_projection_k_norm_weight_ptr =
+      maybe_attention_projection_k_norm_weight.has_value()
+          ? maybe_attention_projection_k_norm_weight.value().data_ptr()
+          : nullptr;
+  params.attention_projection_qi_norm_weight_ptr =
+      maybe_attention_projection_qi_norm_weight.has_value()
+          ? maybe_attention_projection_qi_norm_weight.value().data_ptr()
+          : nullptr;
+  params.attention_projection_ki_norm_weight_ptr =
+      maybe_attention_projection_ki_norm_weight.has_value()
+          ? maybe_attention_projection_ki_norm_weight.value().data_ptr()
+          : nullptr;
+  params.attention_projection_cos_sin_cache_ptr =
+      maybe_attention_projection_cos_sin_cache.has_value()
+          ? maybe_attention_projection_cos_sin_cache.value().data_ptr()
+          : nullptr;
+  params.attention_projection_input_norm_eps =
+      static_cast<float>(attention_projection_input_norm_eps);
+  params.attention_projection_post_norm_eps =
+      static_cast<float>(attention_projection_post_norm_eps);
+  params.attention_projection_k_dequant_scale = static_cast<float>(scale_k);
+  params.attention_projection_v_dequant_scale = static_cast<float>(scale_v);
+  params.attention_projection_ki_dequant_scale =
+      static_cast<float>(attention_projection_ki_dequant_scale);
+
+  params.k_scale_ptr = k_scale.data_ptr();
+  params.v_scale_ptr = v_scale.data_ptr();
+  params.k_scale_page_stride = k_scale.stride(0);
+  params.v_scale_page_stride = v_scale.stride(0);
+  params.output_projection_w_ptr = output_projection_weight.data_ptr();
+  params.output_projection_w_sf_ptr = output_projection_weight_sf.data_ptr();
+  params.output_projection_barrier_ptr = output_projection_barrier.data_ptr();
+  params.tp_unicast_ptr = reinterpret_cast<void*>(tp_unicast_ptr);
+  params.tp_multicast_ptr = reinterpret_cast<void*>(tp_multicast_ptr);
+  params.tp_rank = static_cast<int>(tp_rank);
+  params.logical_q_len = static_cast<int>(logical_q_len);
+  params.wait_timeout_ns = static_cast<uint64_t>(wait_timeout_ns);
+  params.residual_in_ptr = residual_in.data_ptr();
+  params.residual_out_ptr = residual_out.data_ptr();
+  params.attention_residual_ptr = residual_out.data_ptr();
+  params.post_attention_norm_ptr = post_attention_norm.data_ptr();
+  params.next_hidden_ptr = residual_out.data_ptr();
+  params.rms_weight_ptr = rms_weight.data_ptr();
+  params.shared_activation_ptr = shared_activation.data_ptr();
+  params.shared_activation_sf_ptr = shared_activation_sf.data_ptr();
+  params.shared_fc1_w_ptr = shared_fc1_weight.data_ptr();
+  params.shared_fc1_w_sf_ptr = shared_fc1_weight_sf.data_ptr();
+  params.shared_mid_ptr = shared_mid.data_ptr();
+  params.shared_fc2_w_ptr = shared_fc2_weight.data_ptr();
+  params.shared_fc2_w_sf_ptr = shared_fc2_weight_sf.data_ptr();
+  params.router_weight_ptr = router_weight.data_ptr();
+  params.router_correction_bias_ptr = router_correction_bias.data_ptr();
+  params.router_topk_idx_ptr = router_topk_idx.data_ptr();
+  params.router_topk_weight_ptr = router_topk_weight.data_ptr();
+  params.routed_active_expert_count_ptr = routed_active_expert_count.data_ptr();
+  params.routed_route_count_ptr = routed_route_count.data_ptr();
+  params.routed_active_expert_ids_ptr = routed_active_expert_ids.data_ptr();
+  params.routed_expert_route_offsets_ptr = routed_expert_route_offsets.data_ptr();
+  params.routed_route_token_ids_ptr = routed_route_token_ids.data_ptr();
+  params.routed_route_topk_ids_ptr = routed_route_topk_ids.data_ptr();
+  params.routed_route_expert_ids_ptr = routed_route_expert_ids.data_ptr();
+  params.routed_route_active_slots_ptr = routed_route_active_slots.data_ptr();
+  params.routed_route_scales_ptr = routed_route_scales.data_ptr();
+  params.routed_activation_ptr = routed_activation.data_ptr();
+  params.routed_activation_sf_ptr = routed_activation_sf.data_ptr();
+  params.routed_fc1_w_ptr = routed_fc1_weight.data_ptr();
+  params.routed_fc1_w_sf_ptr = routed_fc1_weight_sf.data_ptr();
+  params.routed_fc1_alpha_ptr = routed_fc1_alpha.data_ptr();
+  params.routed_mid_ptr = routed_mid.data_ptr();
+  params.routed_mid_sf_ptr = routed_mid_sf.data_ptr();
+  params.routed_fc2_w_ptr = routed_fc2_weight.data_ptr();
+  params.routed_fc2_w_sf_ptr = routed_fc2_weight_sf.data_ptr();
+  params.routed_fc2_alpha_ptr = routed_fc2_alpha.data_ptr();
+  params.rms_eps = static_cast<float>(rms_eps);
+
+  cudaError_t status = {{ func_name }}(params);
+  TVM_FFI_ICHECK_EQ(status, cudaSuccess)
+      << "M3 Decode MegaKernel variant {{ variant_name }} failed: "
+      << cudaGetErrorString(status);
+}
+
+TVM_FFI_DLL_EXPORT_TYPED_FUNC(run_{{ variant_name }}, M3DecodeVariantRun_{{ variant_name }});

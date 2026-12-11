@@ -61,7 +61,7 @@ assert indices.shape == (2, 4, 16)
 ## 运行约束
 
 支持 GB200/B200（SM100）和 GB300/B300（SM103），要求
-`nvidia-cutlass-dsl[cu13]>=4.5.2`。不同 Q/H 配置可能触发编译，应在 Graph capture 前
+`nvidia-cutlass-dsl[cu13]>=4.5.2`（推荐 4.8.1）。不同 Q/H 配置可能触发编译，应在 Graph capture 前
 warmup 应用需要的配置。
 
 输出为 head-major；与要求 `[B*Q,H,16]` 的 attention adapter 集成时，须显式转换

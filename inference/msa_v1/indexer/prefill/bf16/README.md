@@ -115,7 +115,7 @@ responsibility; `run()` performs no device-to-host validation or synchronization
 ## Runtime requirements
 
 - Only SM100/SM103 and paged K caches are supported.
-- Requires `nvidia-cutlass-dsl[cu13]>=4.5.2`; rebuild compiled caches after upgrading DSL.
+- Requires `nvidia-cutlass-dsl[cu13]>=4.5.2` (4.8.1 recommended); rebuild compiled caches after upgrading DSL.
 - Logical pages may be scattered and unordered.
 - Call `plan()` outside CUDA Graph capture and complete the first `run()` before capture.
 - Q/K, metadata, workspace, and output must reside on the same CUDA device and satisfy the

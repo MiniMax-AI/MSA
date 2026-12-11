@@ -36,11 +36,7 @@ _SRC = _CSRC / "src"
 
 @lru_cache(maxsize=1)
 def _cuda_version() -> tuple[int, int]:
-    return require_cuda_version((12, 9), component="NVFP4 dequant")
-
-
-def _compiled_backend_name() -> str:
-    return "qmul4" if _cuda_version() >= (13, 4) else "fp16_fallback"
+    return require_cuda_version(component="NVFP4 dequant")
 
 
 @cache
@@ -136,8 +132,7 @@ class JitSpec:
             else:
                 os.environ["TORCH_CUDA_ARCH_LIST"] = previous_arch_list
         logger.info(
-            "Compiled inference.dequant.nvfp4_to_fp8 backend=%s in %.1fs",
-            _compiled_backend_name(),
+            "Compiled inference.dequant.nvfp4_to_fp8 backend=qmul4 in %.1fs",
             time.time() - started_at,
         )
         return extension

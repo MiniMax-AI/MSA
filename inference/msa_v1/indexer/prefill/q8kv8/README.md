@@ -54,7 +54,7 @@ query's valid page count and always includes its local page.
 - Historical pages may map to scattered and unordered physical pages.
 - Call `plan()` and `replan()` outside CUDA Graph capture and complete warmup before the first
   capture.
-- SM100 and SM103 require `nvidia-cutlass-dsl[cu13]>=4.5.2`. SM107 requires a compatible
+- SM100 and SM103 require `nvidia-cutlass-dsl[cu13]>=4.5.2` (4.8.1 recommended). SM107 requires a compatible
   CUDA toolkit and a CuTe DSL build exposing `cutlass.cute.nvgpu.tcgen05.SM107MmaFP8Op`.
   The PyTorch C++ extension builder must also recognize the `10.7a` CUDA architecture;
   builds without it fail with `Unknown CUDA arch (10.7a)`.

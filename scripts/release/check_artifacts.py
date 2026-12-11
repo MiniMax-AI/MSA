@@ -33,6 +33,7 @@ def check_archives(dist: Path) -> dict:
         version = str(Version(metadata["Version"]))
         required = [
             "msa_v1/__init__.py",
+            "inference/high_tps/msa_v1/csrc/attention/b13_16/api/attention_api.cpp",
             "inference/__init__.py",
             "inference/_vendor/cutlass/include/cutlass/cutlass.h",
             "inference/_vendor/cutlass/include/cute/tensor.hpp",
@@ -46,7 +47,8 @@ def check_archives(dist: Path) -> dict:
         for name in names:
             parts = Path(name).parts
             if any(
-                p in {"agent", ".git", "__pycache__", "tests", "benchmarks", "msa_v2", "high_tps"}
+                p in {"agent", ".git", "__pycache__", "tests", "benchmarks"}
+                or (p.startswith("msa_v") and p != "msa_v1")
                 for p in parts
             ):
                 raise ValueError(f"Unexpected wheel content: {name}")
@@ -55,7 +57,10 @@ def check_archives(dist: Path) -> dict:
         provenance = json.loads(archive.read("inference/_vendor/cutlass/provenance.json"))
     with tarfile.open(sources[0]) as archive:
         names = archive.getnames()
-        if any({"msa_v2", "high_tps"}.intersection(Path(name).parts) for name in names):
+        if any(
+            part.startswith("msa_v") and part != "msa_v1"
+            for name in names for part in Path(name).parts
+        ):
             raise ValueError("sdist exceeds the public MSA v1 scope")
         root = names[0].split("/")[0]
         for relative in (

@@ -7,6 +7,7 @@ import math
 import torch
 
 from inference.msa_v1._cache_layout import check_cache_layout
+from inference.msa_v1._debug_validate import debug_validate_enabled
 from inference.msa_v1.attention.decode._flashinfer import (
     FlashInferPlan,
     _check_cuda_contiguous,
@@ -52,7 +53,12 @@ class _BatchDecodeWithPagedKVCacheWrapperBase:
         num_kv_heads: int = _DEFAULT_NUM_KV_HEADS,
         sm_scale: float | None = None,
     ) -> None:
-        """Build query-expanded physical block tables outside Graph capture."""
+        """Build query-expanded physical block tables outside Graph capture.
+
+        The block tables are built on the device; nothing is read back to the
+        host. Metadata contents follow the caller contract and are checked
+        only when ``MSA_V1_DEBUG_VALIDATE=1``.
+        """
 
         if torch.cuda.is_current_stream_capturing():
             raise RuntimeError("plan() must be called outside CUDA Graph capture")
@@ -125,6 +131,10 @@ class _BatchDecodeWithPagedKVCacheWrapperBase:
         if not isinstance(paged_kv_cache, (tuple, list)) or len(paged_kv_cache) != 2:
             raise TypeError("paged_kv_cache must be a (k_cache, v_cache) pair")
         k_cache, v_cache = paged_kv_cache
+        # Page coverage needs the planned page range from the device.
+        max_source_page = (
+            int(state.max_source_page) if debug_validate_enabled() else None
+        )
         for name, tensor in (("k_cache", k_cache), ("v_cache", v_cache)):
             _check_cuda_tensor(tensor, name=name)
             _check_same_device(q, tensor, name=name)
@@ -145,7 +155,7 @@ class _BatchDecodeWithPagedKVCacheWrapperBase:
                 raise ValueError(
                     f"{name} outer strides exceed the FlashInfer int32 ABI"
                 )
-            if tensor.shape[0] <= state.max_source_page:
+            if max_source_page is not None and tensor.shape[0] <= max_source_page:
                 raise ValueError(f"{name} does not cover every planned physical page")
         if k_cache.shape != v_cache.shape or k_cache.stride() != v_cache.stride():
             raise ValueError("K and V cache shapes and strides must match")

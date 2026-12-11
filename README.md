@@ -2,19 +2,16 @@
 
 [Simplified Chinese](README.zh-CN.md)
 
-## 1. Overview
+MiniMax Sparse Attention (MSA) selects TopK blocks for each query and computes attention over those blocks.
+This repository provides MSA v1 and M3.1 High-TPS. [Algorithm paper](https://github.com/MiniMax-AI/MSA/blob/d86bfc80135674a338550c348b32e1e6b0f27218/docs/MiniMaxSparseAttention.pdf).
 
-MiniMax Sparse Attention (MSA) uses an Indexer to select TopK blocks for each
-query, then computes Sparse Attention over those blocks. This branch provides
-MSA v1 training and inference operators for NVIDIA Blackwell GPUs, covering
-BF16, FP8 E4M3, and NVFP4 data paths.
-Algorithm reference: [MiniMax Sparse Attention paper](docs/MiniMaxSparseAttention.pdf).
+[MSA v1](#msa-v1) · [M3.1 High-TPS](#m31-high-tps) · [Installation](#requirements-and-installation)
 
-Training uses `msa_v1`, inference uses `inference.msa_v1`, and quantized-format
-conversion uses `inference.dequant`. Training and inference have their own data
-layouts and public interfaces. The supported operators are listed below.
+## MSA v1
 
-### 1.1 Training operators
+Use `msa_v1` for training, `inference.msa_v1` for inference, and `inference.dequant` for quantized-format conversion.
+
+### MSA v1 training operators
 
 | Operator | Main inputs | Outputs | Supported scope |
 | --- | --- | --- | --- |
@@ -28,9 +25,9 @@ layouts and public interfaces. The supported operators are listed below.
 LSE is returned according to interface options; the table does not imply that
 every call returns LSE. Public training Attention uses head dimension=128,
 64 Q heads, 4 KV heads, block size=128, and TopK=16.
-See the [training interfaces](#31-msa-v1-training) for entry points.
+See the [training interfaces](#msa-v1-training) for entry points.
 
-### 1.2 Inference operators
+### MSA v1 inference operators
 
 | Operator | Supported input formats | Outputs | Use and constraints |
 | --- | --- | --- | --- |
@@ -40,11 +37,11 @@ See the [training interfaces](#31-msa-v1-training) for entry points.
 | Decode Indexer (including TopK) | BF16 Q/K; FP8 E4M3 Q/K; FP8 E4M3 Q + NVFP4 K | INT32 logical page indices | 1/2/4 local index heads and 1–16 queries per request |
 | NVFP4 → FP8 conversion | Packed E2M1 data + E4M3 scales | FP8 E4M3 data | Dense conversion or conversion of only TopK-selected paged K/V |
 
-See the [inference interfaces](#32-msa-v1-inference) for package paths and the
+See the [inference interfaces](#msa-v1-inference) for package paths and the
 [inference documentation](inference/msa_v1/README.md) and its operator README
 links for shape, scale, paging, and CUDA Graph contracts.
 
-### 1.3 Data types
+### Data types
 
 - **BF16**: `torch.bfloat16`.
 - **FP8 E4M3**: `torch.float8_e4m3fn`; Q8/K8/V8 denotes floating-point FP8, not INT8.
@@ -58,109 +55,7 @@ links for shape, scale, paging, and CUDA Graph contracts.
 All varlen interfaces use real length metadata. Valid TopK entries retain sparse,
 unordered semantics, with the local block in the last valid position.
 
-## 2. Requirements and installation
-
-| GPU | Architecture | Status |
-| --- | --- | --- |
-| NVIDIA GB200/B200 | SM100 | Supported |
-| NVIDIA GB300/B300 | SM103 | Supported |
-
-The repository's Blackwell kernels cover B200/SM100 and B300/SM103, including
-inference and training. Runtime dispatch selects a compatible implementation;
-each operator's existing dtype, shape, and data contracts still apply.
-
-The minimum CuTe DSL version requirement is:
-
-```text
-nvidia-cutlass-dsl[cu13]>=4.5.2
-```
-
-Install the project with:
-
-```bash
-python -m pip install /path/to/minimax_msa-0.1.0rc1-py3-none-any.whl
-python -c 'from importlib.metadata import version; print(version("minimax-msa"))'
-python -m pip check
-```
-
-This branch of `minimax-msa` includes MSA v1 training and inference. Its distribution
-version is independent of the `msa_v1` operator name. The first wheel is a release
-candidate; these instructions do not imply it has been published on PyPI.
-It does not replace the older `fmha_sm100` distribution or preserve that package's
-import paths. Existing imports documented below remain unchanged.
-
-The wheel contains runtime JIT sources, templates, and pinned CUTLASS headers.
-Installation does not compile kernels; C++ JIT paths still require Linux, a
-compatible CUDA Toolkit with `nvcc`, and a C++20 host compiler at first use.
-The `py3-none-any` filename describes the packaged Python/source payload, not
-support for arbitrary operating systems or GPUs. A driver-only runtime image is
-insufficient for C++ JIT. The installation directory may be read-only; compilation
-requires a writable cache directory. MSA v1 attention AOT paths require
-`FMHA_SM100_ALLOW_JIT=1` to populate a cold cache; existing warmed AOT-only
-operation remains available.
-
-For an editable development install, initialize the pinned dependency first:
-
-```bash
-git submodule update --init third_party/cutlass
-python -m pip install -e ".[test]"
-```
-
-Rebuild AOT artifacts after upgrading DSL; do not reuse compiled
-caches across DSL or CUDA backend versions. This project installs the cu13 backend
-by default, including for CuTe DSL 4.5.2. Install and verify the loaded versions with:
-
-```bash
-python -m pip install "nvidia-cutlass-dsl[cu13]>=4.5.2"
-python -c 'import cutlass; print(cutlass.__version__, cutlass.CUDA_VERSION)'
-```
-
-For 4.5.2, if verification still reports CUDA 12.9, reinstall its cu13 wheel last:
-
-```bash
-python -m pip install --force-reinstall --no-deps "nvidia-cutlass-dsl-libs-cu13==4.5.2"
-python -c 'import cutlass; print(cutlass.__version__, cutlass.CUDA_VERSION)'
-```
-
-Q8KV4 C++ operators use the standard `CUDA_HOME`, `CUTLASS_ROOT`, and
-`TORCH_EXTENSIONS_DIR` configuration. Runtime JIT always selects `sm_100a` or
-`sm_103a` from the CUDA device of the input tensor. Tensor-less AOT/offline
-builds use `MM_SPARSE_TARGET_ARCH=100a|103a` to select a target (default:
-`103a`). `TORCH_CUDA_ARCH_LIST` is internal compiler plumbing rather than the
-runtime architecture-selection interface. Q8KV4 Decode Attention, Decode
-Indexer, and the shared dequant package support CUDA Toolkit 12.9 or newer.
-They use QMUL4 when the selected toolchain supports it and otherwise select an
-exact fallback automatically. Q8KV4 Prefill Attention requires CUDA Toolkit
-13.4 or newer.
-
-BF16 and Q8KV8 sparse decode are provided through an optional external FlashInfer
-TRTLLM-GEN backend. This repository does not include FlashInfer source code or
-cubins. Install `flashinfer-python==0.6.17` with `python -m pip install -e '.[flashinfer]'`.
-Q8KV4 decode uses native CUTLASS C++. All three decode attention formats support GQA=8/16 and BF16
-output on B200/B300, selecting the implementation by the actual `Hq/Hkv`.
-Q8KV4 decode also retains SM107 GQA=16 support, requiring CUDA Toolkit 13.5 or newer.
-
-Rubin (SM107) retains BF16/Q8KV8 prefill attention, Q8KV8 prefill indexer, and Q8KV4 decode attention paths,
-selected from the input tensor device. See the operator READMEs for dependencies and restrictions.
-This does not imply Rubin support for the other operators.
-
-### Module-name migration
-
-Public APIs and signatures remain unchanged. Renamed internal modules retain their old import
-paths throughout `0.1.x`; both paths resolve to the same implementation and state. Existing
-validation and benchmark commands remain available through compatibility entry points.
-The complete path mapping is in [module-renames.json](release/module-renames.json).
-The CSR builder now lives in `k2q_csr_builder.py`; imports of `SparseK2qCsrBuilderSm100`
-from `prepare_k2q_csr` remain available throughout `0.1.x` and return the same class.
-
-Renames change the source fingerprint used by AOT caches. Expect first-use recompilation after
-upgrading and warm the required model paths before serving traffic. Use a writable cache and do
-not force reuse of artifacts from an older source fingerprint. Roll back by installing the previous
-validated wheel with its matching dependency environment.
-
-## 3. Main interfaces
-
-### 3.1 MSA v1 training
+### MSA v1 training
 
 ```python
 from msa_v1 import attention, indexer, indexer_tree, kl
@@ -233,7 +128,7 @@ See
 [`training/msa_v1/indexer_tree/tree_indexer_usage.md`](training/msa_v1/indexer_tree/tree_indexer_usage.md)
 for Tree Indexer usage.
 
-### 3.2 MSA v1 inference
+### MSA v1 inference
 
 Cache data must be contiguous along the last (dim) storage dimension. Q8KV4 scales
 must be contiguous within each page. See the [cache layout requirements](inference/msa_v1/README.md#cache-views).
@@ -286,22 +181,129 @@ out = wrapper.run(
 See each operator's README for its shape, dtype, TopK/page contract, and
 optional arguments.
 
-## 4. Correctness tests
+## M3.1 High-TPS
+
+| Capability | Entry point | Supported scope |
+| --- | --- | --- |
+| Attention, MoE and decode layer | [high_tps](inference/high_tps/msa_v1/README.md) | Non-mega and single-kernel TP4 Attention for DP2×TP4 (1–32 requests per group), DP2×TP8 MoE and the eight-GPU decode layer (1–64 requests per call); deprecated TP4/TP8 paths kept for comparison; check each backend's Q and topology constraints |
+| DSpark draft backbone | [mega_draft](inference/high_tps/msa_v1/mega_draft/README.md) | TP4, one request with 7 rows, embedding + 5 decoder layers + final norm; draft head excluded |
+
+MSA v1 high_tps and draft target SM100/SM103; see each operator's documented runtime coverage.
+Existing draft runtime validation covers SM103; SM100 is compile-checked only. SM107 is not supported.
+
+## Requirements and installation
+
+| GPU | Architecture | Status |
+| --- | --- | --- |
+| NVIDIA GB200/B200 | SM100 | Supported |
+| NVIDIA GB300/B300 | SM103 | Supported |
+
+The minimum CUDA Toolkit (`nvcc`) version is **13.4**. MSA v1 Q8KV4 decode attention on SM107 requires **13.5** or newer.
+
+MSA v1 retains the following minimum CuTe DSL requirement:
+
+```text
+nvidia-cutlass-dsl[cu13]>=4.5.2
+```
+
+Install the project with:
+
+```bash
+python -m pip install "/path/to/minimax_msa-0.1.0rc1-py3-none-any.whl"
+python -c 'from importlib.metadata import version; print(version("minimax-msa"))'
+python -m pip check
+```
+
+`minimax-msa` includes both training and inference. Its distribution version is
+independent of the `msa_v1` operator name. The first wheel is a release
+candidate; these instructions do not imply it has been published on PyPI.
+It does not replace the older `fmha_sm100` distribution or preserve that package's
+import paths. Existing imports documented below remain unchanged.
+
+The wheel contains runtime JIT sources, templates, and pinned CUTLASS headers.
+Installation does not compile kernels; C++ JIT paths still require Linux, a
+compatible CUDA Toolkit with `nvcc`, and a C++20 host compiler at first use.
+The `py3-none-any` filename describes the packaged Python/source payload, not
+support for arbitrary operating systems or GPUs. A driver-only runtime image is
+insufficient for C++ JIT. The installation directory may be read-only; compilation
+requires a writable cache directory. MSA v1 attention AOT paths require
+`FMHA_SM100_ALLOW_JIT=1` to populate a cold cache; existing warmed AOT-only
+operation remains available.
+
+For an editable development install, initialize the pinned dependency first:
+
+```bash
+git submodule update --init third_party/cutlass
+python -m pip install -e ".[test]"
+```
+
+Rebuild AOT artifacts after upgrading DSL; do not reuse compiled
+caches across DSL or CUDA backend versions. This project installs the cu13 backend
+by default. Install and verify the loaded versions with:
+
+```bash
+python -m pip install "nvidia-cutlass-dsl[cu13]==4.8.1"
+python -c 'import cutlass; print(cutlass.__version__, cutlass.CUDA_VERSION)'
+```
+
+Q8KV4 C++ operators use the standard `CUDA_HOME`, `CUTLASS_ROOT`, and
+`TORCH_EXTENSIONS_DIR` configuration. Runtime JIT selects the architecture of the input tensor's device.
+The Blackwell targets are `sm_100a` and `sm_103a`. MSA v1 Q8KV4 decode attention also supports
+`sm_107a` with GQA=16 and CUDA Toolkit 13.5 or newer. For tensor-less offline builds, set
+`MM_SPARSE_TARGET_ARCH` to `100a` or `103a`, or to `107a` for this decode attention operator.
+When unset, the build targets the visible GPU, defaulting to `103a` if none is visible.
+The build sets `TORCH_CUDA_ARCH_LIST` internally.
+Q8KV4 Decode Attention and Decode Indexer probe the selected toolchain for QMUL4 support and select QMUL4 or the exact FP16 fallback accordingly.
+
+BF16 and Q8KV8 sparse decode are provided through an optional external FlashInfer
+TRTLLM-GEN backend. This repository does not include FlashInfer source code or
+cubins. Install `flashinfer-python==0.6.17` with `python -m pip install -e '.[flashinfer]'`.
+Q8KV4 decode uses native CUTLASS C++. All three decode attention formats support GQA=8/16 and BF16
+output on B200/B300, selecting the implementation by the actual `Hq/Hkv`.
+Q8KV4 decode also retains SM107 GQA=16 support, requiring CUDA Toolkit 13.5 or newer.
+
+Rubin (SM107) retains BF16/Q8KV8 prefill attention, Q8KV8 prefill indexer, and Q8KV4 decode attention paths,
+selected from the input tensor device. See the operator READMEs for dependencies and restrictions.
+This does not imply Rubin support for the other operators.
+
+### Module-name migration
+
+The aliases listed in [module-renames.json](release/module-renames.json) remain available throughout
+`0.1.x`. For changes to the MSA v1 mega MoE kernel names, see the
+[mega MoE README](inference/high_tps/msa_v1/mega_moe/README.md).
+The CSR builder now lives in `k2q_csr_builder.py`; imports of `SparseK2qCsrBuilderSm100`
+from `prepare_k2q_csr` remain available throughout `0.1.x` and return the same class.
+
+Renames change the source fingerprint used by AOT caches. Expect first-use recompilation after
+upgrading and warm the required model paths before serving traffic. Use a writable cache and do
+not force reuse of artifacts from an older source fingerprint. Roll back by installing the previous
+validated wheel with its matching dependency environment.
+
+## Correctness tests
 
 Run from the repository root. Set `FMHA_SM100_ALLOW_JIT=1` to enable initial compilation; compilation is excluded from kernel execution timing.
+
+MSA v1 and package checks:
 
 ```bash
 export FMHA_SM100_ALLOW_JIT=1
 python -m pytest tests/test_package_layout.py tests/test_training_workloads.py -q
 python -m pytest tests/training/msa_v1/cute -q -s --msa-v1-suite=smoke
 python -m pytest tests/training/msa_v1/cute -q -s --msa-v1-suite=full
-python -m pytest tests/inference -q -s --msa-inference-suite=smoke
-python -m pytest tests/inference -q -s --msa-inference-suite=full
+python -m pytest tests/inference/msa_v1 -q -s --msa-inference-suite=smoke
+python -m pytest tests/inference/msa_v1 -q -s --msa-inference-suite=full
 ```
 
-## 5. Benchmark
+Run the shared dequantization tests and Blackwell compilation checks separately.
 
-### 5.1 Datasets and workloads
+```bash
+python -m pytest tests/inference/dequant -q
+python -m pytest tests/inference/test_blackwell_compile.py -q
+```
+
+## Benchmark
+
+### Datasets and workloads
 
 | Scenario | Data source | Benchmark scope |
 | --- | --- | --- |
@@ -322,7 +324,7 @@ Indexers accept Q=1–16 through `--query-length` and H=1/2/4 through `--num-ind
 The separate `--suite low-latency` covers batch=1/2/4 × KV length=1,000/4,000/8,000/32,000
 and reports latency for these 12 cases independently.
 
-### 5.2 Examples
+### Examples
 
 Run from the repository root and enable initial JIT compilation as described
 in the preceding section. Training smoke benchmark:
@@ -354,7 +356,7 @@ select the entry point for the decode/prefill phase and dtype. See the
 [training benchmark documentation](benchmarks/training/msa_v1/README.md)
 for full training usage.
 
-### 5.3 Timing protocol
+### Timing protocol
 
 Input construction, compilation, planning, and warmup are excluded from benchmark
 metrics. Inference measures the complete public `run()` E2E path inside CUDA
@@ -370,7 +372,11 @@ complete suite. The inference Indexer entry points above accept
 `--baseline <baseline.json>` to compare E2E performance on the same workload.
 The examples save results to the Git-ignored `agent/` directory; `--out` selects the output path.
 
-## 6. Third-party licenses
+## Acknowledgement
+
+We thank the [FlashAttention](https://github.com/Dao-AILab/flash-attention/tree/145b1010051dbfd4bdc41a0ae55d495b08d7a458) and [CUTLASS](https://github.com/NVIDIA/cutlass/tree/dc45f979ae336a235da1676b311f35efeb30149a) teams for their open-source work on which MSA builds.
+
+## Third-party licenses
 
 This repository uses the [MIT license](LICENSE). Third-party attribution and license notices are documented in [NOTICE](NOTICE); original source copyright/license headers are preserved.
 The CUTLASS submodule is at `third_party/cutlass` (BSD-3-Clause).

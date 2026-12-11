@@ -52,8 +52,7 @@ See the README in each operator directory for exact tensor shapes, dtypes, and u
 
 ## Optional dependencies and format conversion
 
-`inference.dequant` provides general NVFP4-to-E4M3 conversion, including dense conversion and
-sparse K/V conversion that processes only TopK-selected pages.
+`inference.dequant` provides dense and TopK-selected paged NVFP4-to-E4M3 conversion.
 
 BF16/Q8KV8 decode attention uses an external FlashInfer backend. This repository does not distribute
 FlashInfer source code or cubins. Install the pinned `flashinfer-python==0.6.17` dependency with

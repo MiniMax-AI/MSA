@@ -51,12 +51,12 @@ capture 外调用，并在首次 capture 前完成一次 `run()` warmup；captur
 
 - B200/SM100、B300/SM103 支持 GQA=8/16；`q_len_per_req=8` 表示 1 个主 token 加 7 个 MTP token。
 - 使用 FlashInfer 的路径要求 `seq_lens[b] >= q_len_per_req`，历史 TopK 必须唯一且位于 local page 之前。
-- FlashInfer 路径的 `plan()` 会校验 GPU metadata，并可能同步到 host；metadata 内容变化后必须重新 `plan()`，已有 Graph 需要重新 capture。
+- FlashInfer 路径的 `plan()` 在 GPU 上构造 block table，不把 device 数据读回 host；违反契约的 metadata 结果未定义。设置 `MSA_V1_DEBUG_VALIDATE=1` 时 `plan()` 检查 metadata、`run()` 检查 K/V page 覆盖；这些检查会与 host 同步，Graph capture 中自动跳过，环境变量在 import 时读取一次（早期版本总在 `plan()` 中检查，依赖这些报错的调用方需设置该变量）。metadata 内容变化后必须重新 `plan()`，已有 Graph 需要重新 capture。
 - 首次 capture 前完成一次 `run()` warmup，capture 时预分配 `out`。不同并发 stream/Graph 使用独立 wrapper。
 - Q、K/V 和输出的起始地址必须 16-byte aligned，所有张量位于同一 GPU。
 - `Hq/Hkv` 支持 8 或 16，均使用 FlashInfer；默认仍为 `64/4`。K/V 仅最后一维必须连续，K/V stride 必须一致。
 
-在仓库根目录安装可选依赖，保持项目 CuTe DSL 4.5.2：
+在仓库根目录安装可选依赖，CuTe DSL 要求 >=4.5.2（推荐 4.8.1）：
 
 ```bash
 python -m pip install -e '.[flashinfer]'
@@ -72,7 +72,6 @@ python -m pip install -e '.[flashinfer]'
 ```bash
 python -m pytest tests/inference/msa_v1/attention/decode/q8kv8 -q -s --msa-inference-suite=smoke
 python -m pytest tests/inference/msa_v1/attention/decode/q8kv8 -q -s --msa-inference-suite=full
-python -m pytest tests/inference/dequant/nvfp4_to_fp8/test_sparse_flashinfer.py -q -s
 python -m benchmarks.inference.msa_v1.attention.decode.q8kv8.benchmark --suite full --num-q-heads 32 --num-kv-heads 4
 ```
 

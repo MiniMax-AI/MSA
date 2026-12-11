@@ -14,7 +14,7 @@ from inference.msa_v1._cache_layout import check_cache_layout
 
 logger = logging.getLogger(__name__)
 
-from inference.msa_v1._build_utils import cuda_home
+from inference.msa_v1._build_utils import cuda_home, require_cuda_version
 
 __all__ = ["BatchDecodeWithPagedKVCacheWrapper"]
 
@@ -124,6 +124,7 @@ def _jit_compile_cpp_backend():
         os.path.join(csrc_dir, "api"),
         os.path.join(tvm_ffi_dir, "include"),
     ]
+    require_cuda_version(component="Q8KV4 decode attention")
     extra_include.append(str(cuda_home() / "include"))
 
     started_at = time.time()
