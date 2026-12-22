@@ -33,7 +33,13 @@ MSA v1 提供 paged sparse attention 和 indexer 的 decode/prefill 接口。所
   Q8KV4 使用原生 CUTLASS C++，并保留 CUDA 13.5 或更新版本上的 SM107 GQA=16 支持。
 - Q8KV8 prefill attention 支持 GQA group size 1、2、4、8 或 16。
 
-BF16/Q8KV8 prefill attention 还保留 SM107 Rubin 路径，由实际设备架构选择。
+SM107（Rubin）除 GQA=16 的 Q8KV4 decode attention 外，还支持 BF16/Q8KV8 prefill attention、
+Q8KV8 prefill indexer、BF16/Q8KV8/Q8KV4 decode indexer、共享 decode plan、BF16/E4M3 decode
+block scores，以及 dense/选定页 NVFP4-to-FP8 转换。完整 SM107 decode 路径要求
+CUDA Toolkit >=13.5、CuTe DSL >=4.8.0（推荐 4.8.1）及支持 SM107 的 CUDA 版 PyTorch。
+BF16 prefill indexer、Q8KV4 prefill attention、GQA=8 的 Q8KV4 decode attention 和固定版本
+FlashInfer 的 BF16/Q8KV8 sparse decode backend 仍不支持 SM107。
+包括 PyTorch 构建要求在内的详细信息见 [SM107 工具链要求](../../README.zh-CN.md#sm107-rubin)。
 
 具体张量 shape、dtype 和调用示例见各算子目录中的 README。
 

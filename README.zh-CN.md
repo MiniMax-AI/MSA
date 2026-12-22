@@ -183,6 +183,7 @@ draft 的已有运行验证覆盖 SM103，SM100 仅做编译验证；本目录�
 | --- | --- | --- |
 | NVIDIA GB200/B200 | SM100 | 支持 |
 | NVIDIA GB300/B300 | SM103 | 支持 |
+| NVIDIA Rubin | SM107 | 部分 MSA v1 推理路径；见 [SM107 要求](#sm107-rubin) |
 
 CUDA Toolkit（`nvcc`）最低要求为 **13.4**。SM107 上的 MSA v1 Q8KV4 decode attention 要求 **13.5** 或更高版本。
 
@@ -230,7 +231,8 @@ python -c 'import cutlass; print(cutlass.__version__, cutlass.CUDA_VERSION)'
 Q8KV4 C++ 算子使用标准的 `CUDA_HOME`、`CUTLASS_ROOT` 和 `TORCH_EXTENSIONS_DIR`
 配置。运行时 JIT 根据输入张量所在设备选择架构。Blackwell 目标为 `sm_100a` 和 `sm_103a`。
 MSA v1 Q8KV4 decode attention 还支持 `sm_107a`，要求 GQA=16 和 CUDA Toolkit 13.5 或更高版本。
-无输入张量的离线构建可用 `MM_SPARSE_TARGET_ARCH` 指定 `100a`、`103a`，该 decode attention 也可指定 `107a`。
+无输入张量的离线构建可用 `MM_SPARSE_TARGET_ARCH` 指定 `100a`、`103a`；
+Q8KV4 decode attention、Q8KV4 decode indexer 和 NVFP4-to-FP8 转换也可指定 `107a`。
 未设置时使用可见 GPU 的架构，无可见 GPU 时默认 `103a`。`TORCH_CUDA_ARCH_LIST` 由编译流程内部设置。
 Q8KV4 Decode Attention 和 Decode Indexer 会检测工具链对 QMUL4 的支持，并据此选择 QMUL4 或精确的 FP16 路径。
 
@@ -240,8 +242,30 @@ FlashInfer 源码或 cubin；使用 `python -m pip install -e '.[flashinfer]'` �
 均支持 B200/B300 上的 GQA=8/16 和 BF16 输出，按实际 `Hq/Hkv` 选择实现。
 Q8KV4 decode 另保留 SM107 的 GQA=16 支持，需要 CUDA Toolkit 13.5 或更新版本。
 
-Rubin（SM107）保留 BF16/Q8KV8 prefill attention、Q8KV8 prefill indexer 和 Q8KV4 decode attention 路径，
-通过输入 tensor 所在设备自动选择；具体依赖和限制见各算子 README。其余算子不据此声明 Rubin 支持。
+### SM107 (Rubin)
+
+SM107 支持范围限于以下 MSA v1 推理路径，根据输入 tensor 所在设备选择：
+
+- BF16/Q8KV8 prefill attention 和 Q8KV8 prefill indexer。
+- GQA=16 的 Q8KV4 decode attention。
+- BF16/Q8KV8/Q8KV4 decode indexer、共享 decode plan 和 BF16/E4M3 decode block scores。
+- Dense 与选定页的 [NVFP4-to-FP8 转换](inference/dequant/nvfp4_to_fp8/README.zh-CN.md)。
+
+完整 SM107 decode 路径要求 CUDA Toolkit **13.5 或更高版本**（含 `nvcc`）、兼容的
+NVIDIA R615 或更新版本 driver，以及 `nvidia-cutlass-dsl[cu13]>=4.8.0`（推荐 4.8.1）。
+上文通用 DSL 最低版本 4.5.2 适用于已有 SM100/SM103 路径，不适用于 SM107。
+PyTorch 必须使用支持在 SM107 上执行、且 C++ JIT 的 `TORCH_CUDA_ARCH_LIST` 接受
+`10.7a` 的 CUDA 构建（上游 PyTorch **2.14 或更高版本**，或具有相同支持的厂商构建）。
+仅满足未限定版本的 `torch` 包依赖不足以保证 SM107 支持。单独使用 NVFP4 转换或 Q8KV4
+decode indexer 时，CUDA Toolkit 最低要求仍为 13.4；这些 SM107 路径的运行验证使用 13.5。
+
+SM107 上的 NVFP4-to-FP8 转换和 Q8KV4 decode indexer 使用 FP16 反量化 fallback，
+在消费前饱和舍入到 E4M3。更换工具链后须重新构建编译产物，并在 CUDA Graph capture
+之前预热所需配置。
+
+SM107 支持不包括 BF16 prefill indexer、Q8KV4 prefill attention、GQA=8 的 Q8KV4 decode
+attention，以及固定版本 FlashInfer 的 BF16/Q8KV8 sparse decode backend。
+这也不表示训练或 High-TPS 算子支持 SM107。各算子的其他 shape、layout 和生命周期约束见其 README。
 
 ### 模块命名迁移
 

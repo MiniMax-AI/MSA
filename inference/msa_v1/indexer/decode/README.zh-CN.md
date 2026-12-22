@@ -71,7 +71,8 @@ Q/K 指针及 K 的非 singleton 外层字节 stride 必须为 16 的倍数；K 
 
 ## 运行与 CUDA Graph
 
-要求 SM100/SM103 和 `nvidia-cutlass-dsl[cu13]>=4.5.2`。在 capture 外构造对象并调用
+SM100/SM103 要求 `nvidia-cutlass-dsl[cu13]>=4.5.2`；SM107 要求 >=4.8.0（推荐 4.8.1）。
+PyTorch、driver 和完整 decode 路径要求见 [SM107 要求](../../../../README.zh-CN.md#sm107-rubin)。在 capture 外构造对象并调用
 `plan()`，随后用实际 Q/K 布局预热 `run()`。Capture 时必须显式传入预分配的 `out`；
 capture 外省略 `out` 会在每次调用时分配新结果。每次调用覆盖完整输出。
 
