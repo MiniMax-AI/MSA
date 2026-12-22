@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+// SPDX-License-Identifier: MIT
+
 #pragma once
 
 #include <cuda.h>
@@ -68,6 +71,13 @@ template <class Traits> struct IndexerGemmConfig {
                                            uint32_t &output3, uint32_t packed,
                                            uint32_t broadcast_scale) {
     ::minimax::msa_v1::indexer::decode::q8kv4::sm100::common::nvfp4x8_to_f16x2x4(
+        output0, output1, output2, output3, packed, static_cast<uint16_t>(broadcast_scale));
+  }
+
+  CUTE_DEVICE static void dequantize_fp4x8_e4m3(uint16_t &output0, uint16_t &output1, uint16_t &output2,
+                                                uint16_t &output3, uint32_t packed,
+                                                uint32_t broadcast_scale) {
+    ::minimax::msa_v1::indexer::decode::q8kv4::sm100::common::nvfp4x8_to_e4m3x2x4(
         output0, output1, output2, output3, packed, static_cast<uint16_t>(broadcast_scale));
   }
 #endif

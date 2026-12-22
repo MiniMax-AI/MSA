@@ -4,7 +4,7 @@
 
 ## Purpose
 
-Paged decode indexer for SM100 and SM103. Q uses E4M3, K uses packed E2M1 with E4M3 scales,
+Paged decode indexer for SM100, SM103, and SM107. Q uses E4M3, K uses packed E2M1 with E4M3 scales,
 and the output contains selected logical page indices for each query, including the local page.
 
 ## Public API
@@ -84,10 +84,16 @@ All inputs must reside on the same CUDA device. Q and metadata must be contiguou
 
 ## Runtime requirements
 
+For the SM107 PyTorch, driver, and complete decode-path requirements, see the
+[SM107 requirements](../../../../../README.md#sm107-rubin).
+
 - For query `q_idx`, the local page is `(seq_lens[b] - Q + q_idx) // 128`.
 - Historical pages may map to scattered and unordered physical pages.
 - Call `plan()` outside CUDA Graph capture.
-- CUDA Toolkit 13.4 or newer is required. The operator probes the toolkit and selects QMUL4 or the exact FP16 fallback automatically.
+- CUDA Toolkit 13.4 or newer is required; SM107 validation used 13.5. The operator probes
+  QMUL4 support and selects QMUL4 or the exact FP16 fallback automatically. SM107 uses the FP16 fallback.
+- The shared plan requires CuTe DSL; SM107 requires `nvidia-cutlass-dsl[cu13]>=4.8.0`
+  (4.8.1 recommended), while SM100/SM103 retain the >=4.5.2 requirement.
 
 `num_index_heads` accepts only 1/2/4; the default is 1. Heads independently select historical pages and share the single-head K cache. H=1 also requires four-dimensional Q and returns a three-dimensional output. Preallocated `out` must be contiguous int32 on the same device with shape `[H,B*Q,16]`.
 

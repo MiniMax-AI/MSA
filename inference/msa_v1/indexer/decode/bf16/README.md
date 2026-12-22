@@ -64,8 +64,11 @@ H=1 retains the same four-dimensional input and three-dimensional output convent
 
 ## Runtime requirements
 
-The implementation targets GB200/B200 (SM100) and GB300/B300 (SM103), with
-`nvidia-cutlass-dsl[cu13]>=4.5.2` (4.8.1 recommended). Different Q/H configurations may require compilation;
+For the SM107 PyTorch, driver, and complete decode-path requirements, see the
+[SM107 requirements](../../../../../README.md#sm107-rubin).
+
+The implementation supports SM100, SM103, and SM107. SM100/SM103 require
+`nvidia-cutlass-dsl[cu13]>=4.5.2`; SM107 requires >=4.8.0 (4.8.1 recommended). Different Q/H configurations may require compilation;
 warm up the configurations needed by your application before Graph capture.
 
 The output is head-major. Attention adapters expecting `[B*Q,H,16]` require an explicit

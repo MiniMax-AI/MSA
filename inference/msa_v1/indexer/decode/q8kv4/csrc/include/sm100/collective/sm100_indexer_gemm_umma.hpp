@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+// SPDX-License-Identifier: MIT
+
 #pragma once
 
 #include <cmath>
@@ -59,13 +62,8 @@ template <class Traits> struct IndexerGemmUmmaCollective : IndexerGemmConfig<Tra
     return {Base::qmul4(static_cast<uint16_t>(packed), scale),
             Base::qmul4(static_cast<uint16_t>(packed >> 16), scale)};
 #else
-    uint32_t half[4];
-    Base::dequantize_fp4x8(half[0], half[1], half[2], half[3], packed, scale);
     uint16_t fp8[4];
-    CUTLASS_PRAGMA_UNROLL
-    for (int i = 0; i < 4; ++i) {
-      asm volatile("cvt.rn.satfinite.e4m3x2.f16x2 %0, %1;" : "=h"(fp8[i]) : "r"(half[i]));
-    }
+    Base::dequantize_fp4x8_e4m3(fp8[0], fp8[1], fp8[2], fp8[3], packed, scale);
     return {uint32_t(fp8[0]) | (uint32_t(fp8[1]) << 16),
             uint32_t(fp8[2]) | (uint32_t(fp8[3]) << 16)};
 #endif

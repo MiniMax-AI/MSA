@@ -4,7 +4,7 @@
 
 ## 功能
 
-面向 SM100/SM103 的 paged decode indexer。Q 使用 E4M3，K 使用 packed E2M1 和
+面向 SM100、SM103 和 SM107 的 paged decode indexer。Q 使用 E4M3，K 使用 packed E2M1 和
 E4M3 scale，输出每个 query 选中的 logical page indices，并保证包含 local page。
 
 ## 公开接口
@@ -80,10 +80,16 @@ plan 与 wrapper 必须在相关 Graph 的生命周期内保持存活。Graph �
 
 ## 运行约束
 
+SM107 的 PyTorch、driver 和完整 decode 路径要求见
+[SM107 要求](../../../../../README.zh-CN.md#sm107-rubin)。
+
 - 对 query `q_idx`，local page 为 `(seq_lens[b] - Q + q_idx) // 128`。
 - 历史 page 的物理映射允许乱序和不连续。
 - `plan()` 必须在 CUDA Graph capture 外调用。
-- 要求 CUDA Toolkit 13.4 或更高版本。算子自动检测 QMUL4 支持，并据此选择 QMUL4 或精确的 FP16 路径。
+- 要求 CUDA Toolkit 13.4 或更高版本；SM107 运行验证使用 13.5。算子自动检测 QMUL4 支持，
+  并据此选择 QMUL4 或精确的 FP16 路径。SM107 使用 FP16 fallback。
+- 共享 plan 需要 CuTe DSL；SM107 要求 `nvidia-cutlass-dsl[cu13]>=4.8.0`（推荐 4.8.1），
+  SM100/SM103 保留 >=4.5.2 的要求。
 
 `num_index_heads` 只接受 1/2/4；默认 1。各 head 独立选择历史 page，共享单 head K。H=1 也必须传入四维 Q，并返回三维输出。输出 `out` 必须为相同设备上 contiguous int32，shape 为 `[H,B*Q,16]`。
 

@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: MIT
+
 """Shared public-toolchain discovery for MSA v1 JIT extensions."""
 
 from __future__ import annotations
@@ -69,11 +72,15 @@ def target_arch(
     return "103a"
 
 
-def torch_cuda_arch(arch: str, *, component: str = "MM-Sparse") -> str:
+def torch_cuda_arch(
+    arch: str, *, component: str = "MM-Sparse", supported_arches=("100a", "103a")
+) -> str:
     """Return the torch cpp-extension spelling for a normalized target."""
 
-    normalized = normalize_target_arch(arch, component=component)
-    return "10.0a" if normalized == "100a" else "10.3a"
+    normalized = normalize_target_arch(
+        arch, component=component, supported_arches=supported_arches
+    )
+    return {"100a": "10.0a", "103a": "10.3a", "107a": "10.7a"}[normalized]
 
 
 def _unique_paths(candidates: list[Path]) -> tuple[Path, ...]:

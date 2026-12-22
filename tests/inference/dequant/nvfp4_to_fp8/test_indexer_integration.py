@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: MIT
+
 """End-to-end NVFP4 dequant plus Q8K8 prefill indexer test."""
 
 from __future__ import annotations
@@ -28,8 +31,8 @@ def test_dequantized_cache_runs_through_q8k8_indexer() -> None:
     if not torch.cuda.is_available():
         pytest.skip("CUDA is required")
     device = torch.device("cuda")
-    if torch.cuda.get_device_capability(device) not in {(10, 0), (10, 3)}:
-        pytest.skip("Q8K8 prefill requires SM100 or SM103")
+    if torch.cuda.get_device_capability(device) not in {(10, 0), (10, 3), (10, 7)}:
+        pytest.skip("Q8K8 prefill requires SM100, SM103 or SM107")
 
     case = selected_msa_v1_prefill_test_cases()[1]
     baseline_inputs = make_real_prefill_inputs(case, device=device)

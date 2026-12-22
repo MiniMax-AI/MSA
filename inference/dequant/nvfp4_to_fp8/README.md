@@ -31,5 +31,12 @@ accepts TopK and page-table metadata through `plan()` and converts per-layer K/V
 
 ## Runtime requirements
 
-Only SM100 and SM103 are supported. This operator uses QMUL4 and requires CUDA Toolkit 13.4 or newer. Call `plan()` outside
-CUDA Graph capture and provide preallocated outputs to `run()` during capture.
+SM100, SM103, and SM107 are supported. CUDA Toolkit 13.4 or newer is required;
+SM107 validation used 13.5. SM100/SM103 use QMUL4; SM107 uses the FP16 fallback,
+with saturation and rounding to E4M3. The conversion itself does not use CuTe DSL.
+SM107 requires a CUDA-enabled PyTorch build with SM107 execution support and a C++ JIT
+that accepts `TORCH_CUDA_ARCH_LIST=10.7a` (upstream PyTorch 2.14+, or an equivalent
+vendor build), plus an R615 or newer compatible NVIDIA driver.
+See the [SM107 requirements](../../../README.md#sm107-rubin) for the full inference path.
+Supporting conversion on SM107 does not imply that every downstream attention backend supports it.
+Call `plan()` outside CUDA Graph capture and provide preallocated outputs to `run()` during capture.

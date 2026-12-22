@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: MIT
+
 """Shared, graph-capturable metadata updates for decode indexers."""
 
 import logging
@@ -86,8 +89,8 @@ class BatchDecodeIndexerPlan:
             if torch.cuda.is_current_stream_capturing():
                 raise RuntimeError("construct the plan outside CUDA Graph capture")
         arch = torch.cuda.get_device_capability(self.device)
-        if arch not in ((10, 0), (10, 3)):
-            raise ValueError("decode indexer plan requires SM100 or SM103")
+        if arch not in ((10, 0), (10, 3), (10, 7)):
+            raise ValueError("decode indexer plan requires SM100, SM103 or SM107")
         self.batch_size = seq_lens_buffer.numel()
         if self.batch_size * max(max_pages, num_index_heads * query_length) > 2**31 - 1:
             raise ValueError("plan capacity exceeds int32 indexing")

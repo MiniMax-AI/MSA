@@ -34,7 +34,14 @@ Available formats and constraints:
   CUDA 13.5 or newer.
 - Q8KV8 prefill attention supports GQA group sizes 1, 2, 4, 8, and 16.
 
-BF16/Q8KV8 prefill attention also retains SM107 Rubin paths selected by the actual device architecture.
+SM107 (Rubin) supports BF16/Q8KV8 prefill attention, Q8KV8 prefill indexing,
+BF16/Q8KV8/Q8KV4 decode indexing, shared decode plans, BF16/E4M3 decode block scores,
+and dense/selected-page NVFP4-to-FP8 conversion, in addition to GQA=16 Q8KV4 decode attention.
+The complete SM107 decode path requires CUDA Toolkit >=13.5 and CuTe DSL >=4.8.0
+(4.8.1 recommended), plus a CUDA-enabled PyTorch build with SM107 support.
+BF16 prefill indexing, Q8KV4 prefill attention, GQA=8 Q8KV4 decode attention, and the pinned
+FlashInfer BF16/Q8KV8 sparse decode backend remain unsupported on SM107.
+See the [SM107 toolchain requirements](../../README.md#sm107-rubin), including the PyTorch build requirements.
 
 See the README in each operator directory for exact tensor shapes, dtypes, and usage examples.
 

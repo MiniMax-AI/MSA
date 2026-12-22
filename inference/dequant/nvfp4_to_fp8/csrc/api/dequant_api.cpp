@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+// SPDX-License-Identifier: MIT
+
 #include "dequant_api.hpp"
 
 #include <ATen/cuda/CUDAContext.h>
@@ -43,8 +46,9 @@ bool ranges_overlap(torch::Tensor const &lhs, torch::Tensor const &rhs) {
 void check_sm100_family(torch::Tensor const &reference) {
   c10::cuda::CUDAGuard const device_guard(reference.device());
   cudaDeviceProp const *properties = at::cuda::getCurrentDeviceProperties();
-  TORCH_CHECK(properties->major == 10 && (properties->minor == 0 || properties->minor == 3),
-              "NVFP4 dequant requires an SM100 or SM103 GPU");
+  // SM107 runs the FP16 fallback (jit.py defines MINIMAX_DEQUANT_FORCE_FP16_FALLBACK for 107a).
+  TORCH_CHECK(properties->major == 10 && (properties->minor == 0 || properties->minor == 3 || properties->minor == 7),
+              "NVFP4 dequant requires an SM100, SM103 or SM107 GPU");
 }
 
 void check_dense_shapes(torch::Tensor const &packed_nvfp4, torch::Tensor const &scale,

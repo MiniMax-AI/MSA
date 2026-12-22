@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: MIT
+
 """Correctness tests for selected-page paged NVFP4 conversion."""
 
 from __future__ import annotations
@@ -17,8 +20,8 @@ def _require_sm100_family() -> torch.device:
     if not torch.cuda.is_available():
         pytest.skip("CUDA is required")
     device = torch.device("cuda")
-    if torch.cuda.get_device_capability(device) not in {(10, 0), (10, 3)}:
-        pytest.skip("NVFP4 dequant requires SM100 or SM103")
+    if torch.cuda.get_device_capability(device) not in {(10, 0), (10, 3), (10, 7)}:
+        pytest.skip("NVFP4 dequant requires SM100, SM103 or SM107")
     return device
 
 

@@ -197,6 +197,7 @@ Existing draft runtime validation covers SM103; SM100 is compile-checked only. S
 | --- | --- | --- |
 | NVIDIA GB200/B200 | SM100 | Supported |
 | NVIDIA GB300/B300 | SM103 | Supported |
+| NVIDIA Rubin | SM107 | Selected MSA v1 inference paths; see [SM107 requirements](#sm107-rubin) |
 
 The minimum CUDA Toolkit (`nvcc`) version is **13.4**. MSA v1 Q8KV4 decode attention on SM107 requires **13.5** or newer.
 
@@ -250,7 +251,8 @@ Q8KV4 C++ operators use the standard `CUDA_HOME`, `CUTLASS_ROOT`, and
 `TORCH_EXTENSIONS_DIR` configuration. Runtime JIT selects the architecture of the input tensor's device.
 The Blackwell targets are `sm_100a` and `sm_103a`. MSA v1 Q8KV4 decode attention also supports
 `sm_107a` with GQA=16 and CUDA Toolkit 13.5 or newer. For tensor-less offline builds, set
-`MM_SPARSE_TARGET_ARCH` to `100a` or `103a`, or to `107a` for this decode attention operator.
+`MM_SPARSE_TARGET_ARCH` to `100a` or `103a`, or to `107a` for Q8KV4 decode attention,
+Q8KV4 decode indexing, and NVFP4-to-FP8 conversion.
 When unset, the build targets the visible GPU, defaulting to `103a` if none is visible.
 The build sets `TORCH_CUDA_ARCH_LIST` internally.
 Q8KV4 Decode Attention and Decode Indexer probe the selected toolchain for QMUL4 support and select QMUL4 or the exact FP16 fallback accordingly.
@@ -262,9 +264,32 @@ Q8KV4 decode uses native CUTLASS C++. All three decode attention formats support
 output on B200/B300, selecting the implementation by the actual `Hq/Hkv`.
 Q8KV4 decode also retains SM107 GQA=16 support, requiring CUDA Toolkit 13.5 or newer.
 
-Rubin (SM107) retains BF16/Q8KV8 prefill attention, Q8KV8 prefill indexer, and Q8KV4 decode attention paths,
-selected from the input tensor device. See the operator READMEs for dependencies and restrictions.
-This does not imply Rubin support for the other operators.
+### SM107 (Rubin)
+
+SM107 support is limited to these MSA v1 inference paths, selected from the input tensor device:
+
+- BF16/Q8KV8 prefill attention and Q8KV8 prefill indexing.
+- Q8KV4 decode attention with GQA=16.
+- BF16/Q8KV8/Q8KV4 decode indexing, shared decode plans, and BF16/E4M3 decode block scores.
+- Dense and selected-page [NVFP4-to-FP8 conversion](inference/dequant/nvfp4_to_fp8/README.md).
+
+For the complete SM107 decode path, use CUDA Toolkit **13.5 or newer** (including `nvcc`),
+an R615 or newer compatible NVIDIA driver, and `nvidia-cutlass-dsl[cu13]>=4.8.0` (4.8.1 recommended).
+The general 4.5.2 DSL minimum above applies to the existing SM100/SM103 paths, not SM107.
+Use a CUDA-enabled PyTorch build that supports execution on SM107 and accepts `10.7a` in
+`TORCH_CUDA_ARCH_LIST` for C++ JIT (upstream PyTorch **2.14 or newer**, or a vendor build
+with equivalent support). The version-independent `torch` package requirement alone does not
+guarantee SM107 support. Standalone NVFP4 conversion and Q8KV4 decode indexing retain the
+CUDA Toolkit 13.4 minimum; validation of these SM107 paths used 13.5.
+
+On SM107, NVFP4-to-FP8 conversion and the Q8KV4 decode indexer use the FP16 dequantization
+fallback, with saturation and rounding to E4M3 before consumption. Rebuild compiled artifacts
+and warm up the required configurations before CUDA Graph capture after changing toolchains.
+
+SM107 support does not extend to BF16 prefill indexing, Q8KV4 prefill attention,
+Q8KV4 decode attention with GQA=8, or the pinned FlashInfer BF16/Q8KV8 sparse decode backend.
+It does not imply SM107 support for training or High-TPS operators. See each operator README
+for its remaining shape, layout, and lifecycle constraints.
 
 ### Module-name migration
 

@@ -73,7 +73,9 @@ negative-stride caches are unsupported.
 
 ## Runtime and CUDA Graphs
 
-Requires SM100/SM103 and `nvidia-cutlass-dsl[cu13]>=4.5.2`. Construct and call
+Supports SM100/SM103 with `nvidia-cutlass-dsl[cu13]>=4.5.2`, and SM107 with >=4.8.0
+(4.8.1 recommended). See the [SM107 requirements](../../../../README.md#sm107-rubin)
+for PyTorch, driver, and complete decode-path requirements. Construct and call
 `plan()` outside capture, then warm up `run()` with the intended Q/K layout.
 Capture requires an explicit preallocated `out`; omitting it outside capture
 allocates a new result on each call. Each call overwrites the complete output.

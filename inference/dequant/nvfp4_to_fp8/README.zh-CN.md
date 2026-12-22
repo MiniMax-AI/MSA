@@ -29,5 +29,10 @@ Dense 接口处理任意 `[..., 64]` packed E2M1 输入。Sparse wrapper 使用
 
 ## 运行约束
 
-仅支持 SM100/SM103。该算子使用公开 QMUL4 指令，要求 CUDA Toolkit 13.4 或更高版本。`plan()` 必须在 CUDA Graph capture 外执行；capture
-期间 `run()` 必须使用预分配输出。
+支持 SM100、SM103 和 SM107。要求 CUDA Toolkit 13.4 或更高版本；SM107 运行验证使用 13.5。
+SM100/SM103 使用 QMUL4；SM107 使用 FP16 fallback，并饱和舍入到 E4M3。转换本身不使用 CuTe DSL。
+SM107 要求支持在该设备上执行、且 C++ JIT 接受 `TORCH_CUDA_ARCH_LIST=10.7a` 的 CUDA 版
+PyTorch（上游 PyTorch 2.14+，或具有相同支持的厂商构建），以及兼容的 R615 或更新版本 NVIDIA driver。
+完整推理路径的依赖见 [SM107 要求](../../../README.zh-CN.md#sm107-rubin)。
+转换支持 SM107 不代表所有下游 attention backend 都支持该设备。
+`plan()` 必须在 CUDA Graph capture 外执行；capture 期间 `run()` 必须使用预分配输出。

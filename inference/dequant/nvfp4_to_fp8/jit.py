@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: MIT
+
 """JIT build support for reusable NVFP4-to-E4M3 conversion."""
 
 from __future__ import annotations
@@ -32,6 +35,7 @@ _CSRC = _ROOT / "csrc"
 _API = _CSRC / "api"
 _INCLUDE = _CSRC / "include"
 _SRC = _CSRC / "src"
+_SUPPORTED_ARCHES = ("100a", "103a", "107a")
 
 
 @lru_cache(maxsize=1)
@@ -39,13 +43,22 @@ def _cuda_version() -> tuple[int, int]:
     return require_cuda_version(component="NVFP4 dequant")
 
 
+def _compiled_backend_name(arch: str | None = None) -> str:
+    # NVCC rejects the QMUL4 PTX for sm_107a, so SM107 builds the FP16 fallback.
+    return "fp16_fallback" if arch == "107a" else "qmul4"
+
+
 @cache
 def _target_arch(device=None) -> str:
-    return _resolve_target_arch(device, component="NVFP4 dequant")
+    return _resolve_target_arch(
+        device, component="NVFP4 dequant", supported_arches=_SUPPORTED_ARCHES
+    )
 
 
 def _torch_arch(arch: str) -> str:
-    return _resolve_torch_arch(arch, component="NVFP4 dequant")
+    return _resolve_torch_arch(
+        arch, component="NVFP4 dequant", supported_arches=_SUPPORTED_ARCHES
+    )
 
 
 @lru_cache(maxsize=1)
@@ -119,6 +132,7 @@ class JitSpec:
                     "-lineinfo",
                     "-std=c++20",
                     "-Xptxas=-O3",
+                    *(["-DMINIMAX_DEQUANT_FORCE_FP16_FALLBACK"] if self.target_arch == "107a" else []),
                 ],
                 extra_ldflags=["-lcuda", f"-Wl,-rpath,{_cuda_home() / 'lib64'}"],
                 build_directory=str(cache_dir),
@@ -132,7 +146,8 @@ class JitSpec:
             else:
                 os.environ["TORCH_CUDA_ARCH_LIST"] = previous_arch_list
         logger.info(
-            "Compiled inference.dequant.nvfp4_to_fp8 backend=qmul4 in %.1fs",
+            "Compiled inference.dequant.nvfp4_to_fp8 backend=%s in %.1fs",
+            _compiled_backend_name(self.target_arch),
             time.time() - started_at,
         )
         return extension
